@@ -1,77 +1,110 @@
-%% Jitter, Shimmer i F0 - mowa prawidłowa vs patologiczna
-%  Wymaga pliku jitt_shimm_f0.m w tym samym folderze.
+%% Jitter, Shimmer i F0 - grupa kontrolna (norma) vs grupa badawcza (patologia)
+%  Wymaga pliku jitt_shimm_f0.m w tym samym folderze (lub na ścieżce MATLAB-a).
 %
-%  Oczekiwana struktura folderów (nazwy osób dowolne):
+%  GRUPA BADAWCZA - struktura jak w bazie z zajęć:
+%     mowa_patologiczna_zajecia\
+%        B1 - przewlekły przerostowy nieżyt ...\
+%           02\  20140108_11_1.wav ... 20140108_14_3.wav
+%           53\  ...
+%        B2 - obrzęk fałdów głosowych\ ...
+%        C - Nowotwor (Rak krtani)\ ...
+%     nazwa pliku: <data>_<kod samogłoski>_<nr powtórzenia>.wav
+%     kod: 11 = /a/, 12 = /e/, 13 = /i/, 14 = /u/
 %
-%   baza\
+%  GRUPA KONTROLNA - jeden folder na osobę:
 %     norma\
-%       osoba01\  A1.wav A2.wav A3.wav E1.wav ... U3.wav
-%       osoba02\  ...
-%     patologia\
-%       osoba01\  ...
-%
-%  - grupa  = nazwa folderu pierwszego poziomu (norma / patologia)
-%  - osoba  = nazwa folderu, w którym leży plik
-%  - samogłoska i numer = z nazwy pliku (pierwsza litera a/e/i/u + cyfra),
-%    np. A1.wav, a_1.wav, osoba3_u2.wav
+%        osoba01\  A1.wav ... U3.wav   (albo w formacie <data>_11_1.wav)
+%        osoba02\  ...
 clear; close all; clc;
 
-baza = 'baza';                      % <- ścieżka do folderu z bazą nagrań
+%% ===== USTAWIENIA - wpisz swoje ścieżki =====
+sciezka_patologia = 'C:\Users\pogod\Downloads\mowa_patologiczna_zajecia';
+sciezka_norma     = 'C:\Users\pogod\Downloads\norma';
 
-%% Wczytanie listy wszystkich plików (rekurencyjnie)
-d0 = dir(baza); baza_abs = d0(1).folder;      % pełna ścieżka do bazy
-pliki = dir(fullfile(baza, '**', '*.wav'));
-fprintf('Znaleziono %d plików .wav\n', numel(pliki));
+kody = containers.Map({'11','12','13','14'}, {'a','e','i','u'});   % kod -> samogłoska
 
-rek = cell(numel(pliki), 8);
+%% ===== Wczytanie i obliczenia =====
+grupy_def = {'patologia', sciezka_patologia; 'norma', sciezka_norma};
+rek = {};
 pominiete = {};
-for i = 1:numel(pliki)
-    sciezka = fullfile(pliki(i).folder, pliki(i).name);
-    wzgl = erase(sciezka, [baza_abs filesep]);   % ścieżka względna, np. norma\osoba01\A1.wav
-    czesci = strsplit(wzgl, filesep);
-    grupa = lower(czesci{1});
-    [~, osoba] = fileparts(pliki(i).folder);
-    [~, nazwa] = fileparts(pliki(i).name);
-
-    tok = regexp(nazwa, '([aeiuAEIU])[^0-9]*(\d+)\s*$', 'tokens', 'once');
-    if isempty(tok) || numel(czesci) < 2
-        pominiete{end+1} = wzgl; %#ok<SAGROW>
-        continue;
+for g = 1:size(grupy_def,1)
+    korzen = grupy_def{g,2};
+    if ~isfolder(korzen)
+        warning('Brak folderu: %s', korzen); continue;
     end
-    samogl = lower(tok{1});
-    nr     = str2double(tok{2});
+    d0 = dir(korzen); korzen = d0(1).folder;               % pełna ścieżka
+    pliki = dir(fullfile(korzen, '**', '*.wav'));
+    fprintf('%s: znaleziono %d plików\n', grupy_def{g,1}, numel(pliki));
 
-    [x, fs] = audioread(sciezka);
-    [J, S, F0] = jitt_shimm_f0(x, fs);
-    rek(i,:) = {string(grupa), string(osoba), string(samogl), nr, J, S, F0, string(wzgl)};
+    for i = 1:numel(pliki)
+        wzgl   = erase(fullfile(pliki(i).folder, pliki(i).name), [korzen filesep]);
+        czesci = strsplit(wzgl, filesep);     % {choroba, pacjent, plik} lub {osoba, plik}
+        [~, nazwa] = fileparts(pliki(i).name);
+
+        % --- samogłoska i numer powtórzenia z nazwy pliku ---
+        t = regexp(nazwa, '_(\d{2})_(\d+)$', 'tokens', 'once');      % 20140108_11_1
+        if ~isempty(t) && isKey(kody, t{1})
+            samogl = kody(t{1}); nr = str2double(t{2});
+        else
+            t = regexp(nazwa, '([aeiuAEIU])[^0-9]*(\d+)$', 'tokens', 'once');   % A1, a_1
+            if isempty(t), pominiete{end+1} = wzgl; continue; end %#ok<SAGROW>
+            samogl = lower(t{1}); nr = str2double(t{2});
+        end
+
+        % --- jednostka chorobowa i osoba z nazw folderów ---
+        osoba = czesci{end-1};
+        if numel(czesci) >= 3
+            choroba = czesci{1};
+            kod = strtrim(extractBefore([choroba ' - '], ' - '));   % "B3", "C"
+        else
+            choroba = 'norma'; kod = 'N';
+        end
+        id = sprintf('%s_%s', kod, osoba);                           % unikalny identyfikator
+
+        [x, fs] = audioread(fullfile(pliki(i).folder, pliki(i).name));
+        [J, S, F0] = jitt_shimm_f0(x, fs);
+        rek(end+1,:) = {grupy_def{g,1}, kod, choroba, id, samogl, nr, J, S, F0, wzgl}; %#ok<SAGROW>
+    end
 end
-rek = rek(~cellfun(@isempty, rek(:,1)), :);
 if ~isempty(pominiete)
     warning('Pominięto %d plików (nie rozpoznano nazwy):', numel(pominiete));
     disp(pominiete');
 end
 
 W = cell2table(rek, 'VariableNames', ...
-    {'Grupa','Osoba','Samogloska','Nr','Jitt','Shimm','F0','Plik'});
-W.Grupa      = categorical(W.Grupa);
+    {'Grupa','Kod','Choroba','Osoba','Samogloska','Nr','Jitt','Shimm','F0','Plik'});
+W.Grupa      = categorical(W.Grupa, {'norma','patologia'});
+W.Kod        = categorical(W.Kod);
+W.Choroba    = string(W.Choroba);
+W.Osoba      = string(W.Osoba);
 W.Samogloska = categorical(W.Samogloska, {'a','e','i','u'});
-W = sortrows(W, {'Grupa','Osoba','Samogloska','Nr'});
+W.Plik       = string(W.Plik);
+W = sortrows(W, {'Grupa','Kod','Osoba','Samogloska','Nr'});
 disp(W);
-fprintf('Liczba rekordów: %d (nieudane obliczenia: %d)\n', height(W), sum(isnan(W.Jitt)));
 
-writetable(W, 'wyniki_jitt_shimm.xlsx');          % pełne wyniki do Excela
+% kontrola kompletności: każda osoba powinna mieć 12 nagrań (4 samogłoski x 3)
+lic = groupsummary(W, 'Osoba');
+if any(lic.GroupCount ~= 12)
+    warning('Osoby z liczbą nagrań różną od 12:'); disp(lic(lic.GroupCount ~= 12,:));
+end
+fprintf('Rekordów: %d, osób: %d, nieudanych obliczeń: %d\n', ...
+    height(W), numel(unique(W.Osoba)), sum(isnan(W.Jitt)));
 
-%% Statystyki: grupa x samogłoska
-stat = groupsummary(W, {'Grupa','Samogloska'}, {'mean','std'}, {'Jitt','Shimm','F0'});
-disp(stat);
-statG = groupsummary(W, 'Grupa', {'mean','std','median'}, {'Jitt','Shimm','F0'});
-disp(statG);
+writetable(W, 'wyniki_jitt_shimm.xlsx');
 
-%% Wykres 2D: Jitt - Shimm
-grupy  = categories(W.Grupa);
-kolory = lines(numel(grupy));
-znaczniki = {'o','s','^','d'};          % a e i u
-samg = categories(W.Samogloska);
+%% ===== Statystyki =====
+disp('--- grupa ---');
+disp(groupsummary(W, 'Grupa', {'mean','std','median'}, {'Jitt','Shimm','F0'}));
+disp('--- grupa x samogłoska ---');
+disp(groupsummary(W, {'Grupa','Samogloska'}, {'mean','std'}, {'Jitt','Shimm','F0'}));
+disp('--- jednostka chorobowa ---');
+disp(groupsummary(W, 'Kod', {'mean','std'}, {'Jitt','Shimm','F0'}));
+
+%% ===== Wykres 2D: Jitt-Shimm (norma vs patologia, kształt = samogłoska) =====
+grupy = categories(W.Grupa);
+kol   = [0 0.45 0.74; 0.85 0.33 0.10];
+zn    = {'o','s','^','d'};
+samg  = categories(W.Samogloska);
 
 figure('Name','Jitt-Shimm'); hold on; grid on; box on;
 h = gobjects(0); opis = {};
@@ -79,24 +112,23 @@ for g = 1:numel(grupy)
     for s = 1:numel(samg)
         idx = W.Grupa == grupy{g} & W.Samogloska == samg{s};
         if ~any(idx), continue; end
-        h(end+1) = scatter(W.Jitt(idx), W.Shimm(idx), 40, kolory(g,:), ...
-            znaczniki{s}, 'filled', 'MarkerFaceAlpha', 0.6); %#ok<SAGROW>
+        h(end+1) = scatter(W.Jitt(idx), W.Shimm(idx), 40, kol(g,:), zn{s}, ...
+            'filled', 'MarkerFaceAlpha', 0.6); %#ok<SAGROW>
         opis{end+1} = sprintf('%s /%s/', grupy{g}, samg{s}); %#ok<SAGROW>
     end
 end
-xlabel('Jitt [%]'); ylabel('Shimm [%]');
-title('Parametry zaburzeń fonacji: Jitt - Shimm');
+xlabel('Jitt [%]'); ylabel('Shimm [%]'); title('Jitt - Shimm');
 legend(h, opis, 'Location', 'bestoutside');
 
-%% Wykres 3D: Jitt - Shimm - F0
+%% ===== Wykres 3D: Jitt-Shimm-F0 =====
 figure('Name','Jitt-Shimm-F0'); hold on; grid on; box on;
 h = gobjects(0); opis = {};
 for g = 1:numel(grupy)
     for s = 1:numel(samg)
         idx = W.Grupa == grupy{g} & W.Samogloska == samg{s};
         if ~any(idx), continue; end
-        h(end+1) = scatter3(W.Jitt(idx), W.Shimm(idx), W.F0(idx), 40, kolory(g,:), ...
-            znaczniki{s}, 'filled', 'MarkerFaceAlpha', 0.6); %#ok<SAGROW>
+        h(end+1) = scatter3(W.Jitt(idx), W.Shimm(idx), W.F0(idx), 40, kol(g,:), zn{s}, ...
+            'filled', 'MarkerFaceAlpha', 0.6); %#ok<SAGROW>
         opis{end+1} = sprintf('%s /%s/', grupy{g}, samg{s}); %#ok<SAGROW>
     end
 end
@@ -104,7 +136,18 @@ xlabel('Jitt [%]'); ylabel('Shimm [%]'); zlabel('F0 [Hz]');
 title('Jitt - Shimm - F0'); view(45, 25);
 legend(h, opis, 'Location', 'bestoutside');
 
-%% Wykresy pudełkowe (pomocniczo do analizy)
+%% ===== Wykres 2D wg jednostki chorobowej =====
+kody_ch = categories(W.Kod);
+kol2 = lines(numel(kody_ch));
+figure('Name','Jitt-Shimm wg jednostki'); hold on; grid on; box on;
+for k = 1:numel(kody_ch)
+    idx = W.Kod == kody_ch{k};
+    scatter(W.Jitt(idx), W.Shimm(idx), 40, kol2(k,:), 'filled', 'MarkerFaceAlpha', 0.6);
+end
+xlabel('Jitt [%]'); ylabel('Shimm [%]'); title('Jitt - Shimm wg jednostki chorobowej');
+legend(kody_ch, 'Location', 'bestoutside');   % N = norma
+
+%% ===== Wykresy pudełkowe =====
 figure('Name','Boxploty');
 param = {'Jitt','Shimm','F0'}; jedn = {'[%]','[%]','[Hz]'};
 for p = 1:3
@@ -114,19 +157,13 @@ for p = 1:3
     if p == 3, legend('Location','best'); end
 end
 
-%% Prosta ocena: test Manna-Whitneya norma vs patologia (Statistics Toolbox)
-if numel(grupy) == 2
-    fprintf('\nTest Manna-Whitneya (%s vs %s):\n', grupy{1}, grupy{2});
-    for p = 1:3
-        a = W.(param{p})(W.Grupa == grupy{1});
-        b = W.(param{p})(W.Grupa == grupy{2});
-        try
-            pval = ranksum(a, b);
-            fprintf('  %-6s mediana: %8.2f vs %8.2f   p = %.4g\n', ...
-                param{p}, median(a,'omitnan'), median(b,'omitnan'), pval);
-        catch
-            fprintf('  %-6s mediana: %8.2f vs %8.2f\n', ...
-                param{p}, median(a,'omitnan'), median(b,'omitnan'));
-        end
-    end
+%% ===== Test Manna-Whitneya: norma vs patologia (Statistics Toolbox) =====
+fprintf('\nnorma vs patologia (mediany, test Manna-Whitneya):\n');
+for p = 1:3
+    a = W.(param{p})(W.Grupa == 'norma');
+    b = W.(param{p})(W.Grupa == 'patologia');
+    if isempty(a) || isempty(b), continue; end
+    try, pval = ranksum(a, b); catch, pval = NaN; end
+    fprintf('  %-6s %8.2f vs %8.2f   p = %.4g\n', param{p}, ...
+        median(a,'omitnan'), median(b,'omitnan'), pval);
 end
