@@ -62,6 +62,12 @@ for g = 1:size(grupy_def,1)
         else
             choroba = 'norma'; kod = 'N';
         end
+        % jeśli w folderze pacjenta są nagrania innej osoby (np. 22_11_1.wav w folderze 56),
+        % numer pacjenta bierzemy z prefiksu nazwy pliku
+        prefiks = regexp(nazwa, '^(\d{1,3})_\d{2}_\d+$', 'tokens', 'once');
+        if ~isempty(prefiks) && str2double(prefiks{1}) ~= str2double(osoba)
+            osoba = prefiks{1};
+        end
         id = sprintf('%s_%s', kod, osoba);                           % unikalny identyfikator
 
         [x, fs] = audioread(fullfile(pliki(i).folder, pliki(i).name));
@@ -111,7 +117,7 @@ samg  = categories(W.Samogloska);
 
 figure('Name','Jitt-Shimm'); hold on; grid on; box on;
 h = gobjects(0); opis = {};
-for g = 1:numel(grupy)
+for g = numel(grupy):-1:1   % norma rysowana na wierzchu
     for s = 1:numel(samg)
         idx = W.Grupa == grupy{g} & W.Samogloska == samg{s};
         if ~any(idx), continue; end
@@ -126,7 +132,7 @@ legend(h, opis, 'Location', 'bestoutside');
 %% ===== Wykres 3D: Jitt-Shimm-F0 =====
 figure('Name','Jitt-Shimm-F0'); hold on; grid on; box on;
 h = gobjects(0); opis = {};
-for g = 1:numel(grupy)
+for g = numel(grupy):-1:1   % norma rysowana na wierzchu
     for s = 1:numel(samg)
         idx = W.Grupa == grupy{g} & W.Samogloska == samg{s};
         if ~any(idx), continue; end
@@ -168,5 +174,19 @@ for p = 1:3
     if isempty(a) || isempty(b), continue; end
     try, pval = ranksum(a, b); catch, pval = NaN; end
     fprintf('  %-6s %8.2f vs %8.2f   p = %.4g\n', param{p}, ...
+        median(a,'omitnan'), median(b,'omitnan'), pval);
+end
+
+%% ===== Porównanie na poziomie osób (1 średnia na osobę) =====
+O = groupsummary(W, {'Grupa','Kod','Osoba'}, 'mean', {'Jitt','Shimm','F0'});
+disp(O);
+disp(groupsummary(O, 'Kod'));      % liczba osób w każdej jednostce
+fprintf('\nnorma vs patologia - średnie na osobę (n = %d vs %d):\n', ...
+    sum(O.Grupa=='norma'), sum(O.Grupa=='patologia'));
+for p = {'Jitt','Shimm','F0'}
+    a = O.(['mean_' p{1}])(O.Grupa=='norma');
+    b = O.(['mean_' p{1}])(O.Grupa=='patologia');
+    try, pval = ranksum(a,b); catch, pval = NaN; end
+    fprintf('  %-6s mediana %7.2f vs %7.2f   p = %.4g\n', p{1}, ...
         median(a,'omitnan'), median(b,'omitnan'), pval);
 end
