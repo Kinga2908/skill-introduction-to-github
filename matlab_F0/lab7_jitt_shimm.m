@@ -2,7 +2,7 @@
 %  Wymaga pliku jitt_shimm_f0.m w tym samym folderze (lub na ścieżce MATLAB-a).
 %
 %  GRUPA BADAWCZA - struktura jak w bazie z zajęć:
-%     mowa_patologiczna_zajecia\
+%     mowa_patologiczna_zajecia\  (może być dowolnie dużo podfolderów wyżej)
 %        B1 - przewlekły przerostowy nieżyt ...\
 %           02\  20140108_11_1.wav ... 20140108_14_3.wav
 %           53\  ...
@@ -52,9 +52,10 @@ for g = 1:size(grupy_def,1)
         end
 
         % --- jednostka chorobowa i osoba z nazw folderów ---
+        % ...\<choroba>\<osoba>\<plik>  - liczba folderów wyżej nie ma znaczenia
         osoba = czesci{end-1};
-        if numel(czesci) >= 3
-            choroba = czesci{1};
+        if strcmp(grupy_def{g,1}, 'patologia') && numel(czesci) >= 3
+            choroba = czesci{end-2};
             kod = strtrim(extractBefore([choroba ' - '], ' - '));   % "B3", "C"
         else
             choroba = 'norma'; kod = 'N';
