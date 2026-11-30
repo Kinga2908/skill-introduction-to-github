@@ -46,7 +46,9 @@ for g = 1:size(grupy_def,1)
         if ~isempty(t) && isKey(kody, t{1})
             samogl = kody(t{1}); nr = str2double(t{2});
         else
-            t = regexp(nazwa, '([aeiuAEIU])[^0-9]*(\d+)$', 'tokens', 'once');   % A1, a_1
+            % samogłoska tuż przed numerem na końcu nazwy:
+            % A1, i2, a_1, SmolenPatrycja_aaa_1, Nazwisko-u-3, Ewa_iii 2
+            t = regexp(nazwa, '([aeiuAEIU])+[_\s-]*(\d+)$', 'tokens', 'once');
             if isempty(t), pominiete{end+1} = wzgl; continue; end %#ok<SAGROW>
             samogl = lower(t{1}); nr = str2double(t{2});
         end
