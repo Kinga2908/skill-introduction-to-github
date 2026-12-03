@@ -80,6 +80,9 @@ if ~isempty(pominiete)
     disp(pominiete');
 end
 
+if isempty(rek)
+    error('Nie wczytano żadnego pliku - sprawdź ścieżki sciezka_patologia i sciezka_norma na początku skryptu.');
+end
 W = cell2table(rek, 'VariableNames', ...
     {'Grupa','Kod','Choroba','Osoba','Samogloska','Nr','Jitt','Shimm','F0','Plik'});
 W.Grupa      = categorical(W.Grupa, {'norma','patologia'});
