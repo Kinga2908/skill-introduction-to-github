@@ -63,12 +63,17 @@ input[type=range]{width:100%;accent-color:var(--brass);height:44px}
 .bgphoto img{width:100%;height:100%;object-fit:cover;opacity:.28}
 /* task */
 .task{flex:1;background:var(--stage);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;min-height:520px;user-select:none}
-.card{width:min(46vmin,300px);aspect-ratio:1;background:var(--parch);border-radius:6px;box-shadow:0 0 0 1px #8a6a3a,0 0 0 7px #2b2016,0 0 0 8px #6b5230;display:grid;place-items:center;position:relative}
+.card{width:min(46vmin,300px);aspect-ratio:1;background:#fdfcf9;border-radius:6px;box-shadow:0 0 0 1px #8a6a3a,0 0 0 7px #2b2016,0 0 0 8px #6b5230;display:grid;place-items:center;position:relative}
 .card svg{width:80%;height:80%}
+.card img{width:86%;height:86%;object-fit:contain;mix-blend-mode:multiply}
 .card.ok{box-shadow:0 0 0 1px #8a6a3a,0 0 0 7px #2f7a3a,0 0 0 8px #6b5230}
 .card.no{box-shadow:0 0 0 1px #8a6a3a,0 0 0 7px #9a2230,0 0 0 8px #6b5230}
 .keys{position:absolute;bottom:22px;left:0;right:0;display:flex;justify-content:center;gap:16px;padding:0 16px}
 .key{min-width:130px;min-height:50px;border-radius:6px;border:1px solid #4a3a2a;background:#1f1812;color:#cbbba8;font:600 16px "Source Sans 3",sans-serif;cursor:pointer}
+.key.sel{background:linear-gradient(#d6a650,#a87a2c);color:#1a1006;border-color:var(--brass2);box-shadow:0 0 0 3px #e6bf7255}
+.key.sel kbd{color:#1a1006}
+.intro{max-width:620px;padding:0 8px}
+.intro p{font-family:"IM Fell English",Georgia,serif;font-size:clamp(20px,2.4vw,24px);line-height:1.45;color:#e9dcc4;margin:0 0 22px}
 .key kbd{font:700 18px "Source Sans 3",sans-serif;margin-right:6px;color:var(--brass2)}
 .cross{position:absolute;font:300 44px/1 sans-serif;color:#d8cbb4;transform:translate(-50%,-50%)}
 .scenebox{position:relative;max-width:96vw;max-height:calc(100% - 40px);cursor:crosshair;background:#000}
@@ -141,7 +146,9 @@ walizka:['Walizka','<path d="M78 58 L78 42 Q78 34 86 34 L114 34 Q122 34 122 42 L
 laska:['Laska','<path d="M70 52 Q70 22 100 22 Q130 22 130 52" fill="none" stroke="#3b2414" stroke-width="12" stroke-linecap="round"/><line x1="130" y1="52" x2="118" y2="184" stroke="#3b2414" stroke-width="12" stroke-linecap="round"/><rect x="122" y="60" width="16" height="10" fill="#c9a23a" transform="rotate(5 130 65)"/>']
 };
 const KEYS=Object.keys(O);
-const objSvg=k=>`<svg viewBox="0 0 200 200" aria-label="${O[k][0]}">${O[k][1]}</svg>`;
+const PHOTO={zegarek:'img/obj_zegarek.png',kapelusz:'img/obj_kapelusz.png',klucz:'img/obj_klucz.png'};
+Object.values(PHOTO).forEach(src=>{const i=new Image();i.src=src});
+const objSvg=k=>PHOTO[k]?`<img src="${PHOTO[k]}" alt="${O[k][0]}">`:`<svg viewBox="0 0 200 200" aria-label="${O[k][0]}">${O[k][1]}</svg>`;
 
 /* ---------- fixed 2-back sequences (identical for every participant) ---------- */
 function seq(n,seed){
@@ -202,8 +209,18 @@ function calib(){
   const show=i=>{d.classList.remove('small');d.style.transition='none';d.style.left=pts[i][0]*100+'%';d.style.top=pts[i][1]*100+'%';void d.offsetWidth;d.style.transition='';T(()=>d.classList.add('small'),250)};
   T(()=>show(0),1200);
   pts.forEach((_,i)=>{if(i)T(()=>show(i),1200+i*CFG.calibPt)});
-  T(()=>{d.remove();T(()=>runScene('PRE'),700)},1200+pts.length*CFG.calibPt);
-  skipBtn(()=>runScene('PRE'));
+  T(()=>{d.remove();T(()=>sceneIntro('PRE'),700)},1200+pts.length*CFG.calibPt);
+  skipBtn(()=>sceneIntro('PRE'));
+}
+
+/* ---------- the same short notice before each city scene ---------- */
+function sceneIntro(tag){
+  clearT();
+  app.innerHTML=`<div class="titlecard fadein"><div class="intro"><h1>Ulice Londynu</h1><div class="rule"></div><p>Za chwilę zobaczysz zdjęcie ulicy. <b>Przyjrzyj się mu dokładnie.</b> Gdy zniknie, padnie jedno pytanie o to, co było na zdjęciu.</p><p style="font-size:18px;color:#cbbba8">Najpierw pojawi się krzyżyk: popatrz na niego.</p><button class="btn" id="go">Jestem gotowa/gotowy <span class="hint">spacja</span></button></div></div>`;
+  const go=()=>{clearT();runScene(tag)};
+  onKey(e=>{if(e.code==='Space'){e.preventDefault();go()}});
+  const g=document.getElementById('go');g.onclick=go;g.focus();
+  skipBtn(()=>runScene(tag));
 }
 
 /* ---------- city scene: fixation cross, photo for 10 s, one question ---------- */
@@ -226,10 +243,10 @@ function runScene(tag){
 function sceneQ(tag){
   clearT();const rec=S.scenes[tag];
   app.innerHTML=`<div class="task fadein"><p class="q">${rec.question}</p><div style="display:flex;gap:16px"><button class="key" data-v="NIE"><kbd>F</kbd> NIE</button><button class="key" data-v="TAK"><kbd>J</kbd> TAK</button></div></div>`;
-  const done=a=>{clearT();rec.answer=a;tag==='PRE'?intro():survey1()};
+  let chosen=false;const done=a=>{if(chosen)return;chosen=true;document.querySelectorAll('.key').forEach(b=>b.classList.toggle('sel',b.dataset.v===a));T(()=>{clearT();rec.answer=a;tag==='PRE'?intro():survey1()},350)};
   onKey(e=>{if(e.code==='KeyF')done('NIE');if(e.code==='KeyJ')done('TAK')});
   document.querySelectorAll('.key').forEach(b=>b.onclick=()=>done(b.dataset.v));
-  skipBtn(()=>done(null));
+  skipBtn(()=>{rec.answer=null;tag==='PRE'?intro():survey1()});
 }
 
 /* ---------- story flow ---------- */
@@ -248,7 +265,7 @@ function block(i){runBlock(BLOCKS[i],seq(CFG[S.mode].block,SEEDS[i]),false,res=>
 function afterBlock(i,res){
   const fb=res?`<p class="fb">Poprawne odpowiedzi: ${res.acc}%. Postęp śledztwa: ${(i+1)*25}%.</p>`:'';
   if(i<3)story(Object.assign({},AFTER[i],{fb,next:()=>block(i+1)}));
-  else story({img:IMG.ring,stage:4,fb,paras:['— Wszystko jasne. Karbunkuł ukradł James Ryder, hotelowy służący. Przestraszony, wepchnął klejnot do gardła gęsi na podwórzu swojej siostry.','— Bez Twojej pomocy szukałbym go do Nowego Roku. Dziękuję.'],btn:'Dalej',next:()=>runScene('POST')});
+  else story({img:IMG.ring,stage:4,fb,paras:['— Wszystko jasne. Karbunkuł ukradł James Ryder, hotelowy służący. Przestraszony, wepchnął klejnot do gardła gęsi na podwórzu swojej siostry.','— Bez Twojej pomocy szukałbym go do Nowego Roku. Dziękuję.'],btn:'Dalej',next:()=>sceneIntro('POST')});
 }
 
 /* ---------- 2-back block runner ---------- */
@@ -256,7 +273,8 @@ function runBlock(name,trials,training,done){
   clearT();
   app.innerHTML=`<div class="task"><div class="card" id="cd"></div><div class="keys"><button class="key" data-v="NIE"><kbd>F</kbd> NIE</button><button class="key" data-v="TAK"><kbd>J</kbd> TAK</button></div></div>`;
   const cd=document.getElementById('cd');const recs=[];let i=0;
-  const respond=r=>{if(!cur||cur.resp!==null)return;cur.resp=r;cur.rt=Math.round(performance.now()-cur.on);
+  const keysEl=[...document.querySelectorAll('.key')];
+  const respond=r=>{if(!cur||cur.resp!==null)return;cur.resp=r;cur.rt=Math.round(performance.now()-cur.on);keysEl.forEach(b=>b.classList.toggle('sel',b.dataset.v===r));
     if(training&&cur.i>=2){const ok=(r==='TAK')===cur.tr.target;cd.classList.add(ok?'ok':'no');T(()=>cd.classList.remove('ok','no'),300)}};
   onKey(e=>{if(e.code==='KeyJ')respond('TAK');if(e.code==='KeyF')respond('NIE')});
   document.querySelectorAll('.key').forEach(b=>b.onpointerdown=e=>{e.preventDefault();respond(b.dataset.v)});
@@ -264,7 +282,7 @@ function runBlock(name,trials,training,done){
     if(!training)S.blocks.push(stats(name,recs));clearT();done({acc})};
   const next=()=>{
     if(i>=trials.length)return finish();
-    const tr=trials[i];cur={i,tr,on:performance.now(),resp:null,rt:null};cd.innerHTML=objSvg(tr.s);
+    const tr=trials[i];keysEl.forEach(b=>b.classList.remove('sel'));cur={i,tr,on:performance.now(),resp:null,rt:null};cd.innerHTML=objSvg(tr.s);
     T(()=>{cd.innerHTML=''},CFG.stim);
     T(()=>{const c=cur,out=tr.target?(c.resp==='TAK'?'hit':c.resp==='NIE'?'miss':'miss_brak'):(c.resp==='TAK'?'FA':c.resp==='NIE'?'CR':'brak');
       const r={pid:S.pid,block:name,trial:i+1,stimulus:tr.s,is_target:tr.target?1:0,is_lure:tr.lure?1:0,response:c.resp||'brak',correct:c.resp!==null&&(c.resp==='TAK')===tr.target?1:0,outcome:out,rt_ms:c.rt??'',onset_ms:Math.round(c.on-S.t0),scorable:i>=2};
@@ -347,7 +365,7 @@ function results(){
     <li><b>Tempo.</b> Przedmiot widać 1,5 s (było 0,5 s), przerwa 1 s. Cykl nadal trwa 2,5 s, więc blok 48 przedmiotów to 2 min.</li>
     <li><b>Kalibracja</b> trwa ok. 16 s: 9 punktów po 1,6 s, każdy się kurczy. W badaniu tempo ustala Titta lub Tobii.</li>
     <li><b>Zdjęcia</b> pochodzą z Twoich materiałów. Scena PRE i POST mają różne rozmiary i jakość, więc do badania trzeba dobrać pary porównywalnych zdjęć.</li>
-    <li><b>Przedmioty</b> to nadal rysunki na pergaminowej karcie (stała jasność w każdej próbie). Docelowo zdjęcia jak w Twoim PDF.</li></ul></div>
+    <li><b>Przedmioty:</b> zegarek, kapelusz i klucz to już Twoje zdjęcia, pozostałe 12 to rysunki do czasu, aż dostanę resztę zdjęć w tym samym stylu.</li><li><b>Wybrana odpowiedź</b> podświetla się do końca próby. To potwierdzenie naciśnięcia, a nie informacja o poprawności.</li></ul></div>
   </div>
   <div class="row" style="margin-bottom:30px"><button class="btn ghost" id="again">Nowa sesja</button></div></div></div>`;
   document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText(csv);document.getElementById('cpm').textContent='Skopiowano.'}catch(e){document.getElementById('csv').select();document.getElementById('cpm').textContent='Zaznaczono: Ctrl+C.'}};
