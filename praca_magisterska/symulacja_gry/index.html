@@ -224,19 +224,21 @@ function storyScene(o){
 
 function start(){
   clearT();
-  const pid=S.pid||'P001',mode=S.mode||'demo';
+  const pid=S.pid||'P001',mode=S.mode||'demo',pace=S.pace||'fixed';
   const est=m=>{const c=CFG[m];return Math.round((c.train*2.5+6*c.block*2.5+7*CFG.story/1000+20)/60)};
   app.innerHTML=`<div class="bgphoto"><img src="${IMG.londyn}" alt=""></div><div class="wrap fadein"><h1>Tajemnica błękitnego karbunkułu</h1><div class="paper"><p class="note" style="margin-top:0">Ekran badacza. Kursor myszy zastępuje eye-tracker. Przycisk „Pomiń” w rogu służy tylko do przeglądania etapów i też zostawia znacznik.</p>
   <label class="f" for="pid">Kod uczestnika <span class="note">(parzysta ostatnia cyfra: sceny A przed grą, B po grze; nieparzysta: odwrotnie)</span></label><input type="text" id="pid" value="${esc(pid)}" maxlength="12">
   <label class="f">Długość</label><div class="opts" id="mode"><button class="opt" data-v="demo" aria-pressed="${mode==='demo'}">Skrócona: bloki po 16 przedmiotów, sceny 8 s (gra ok. ${est('demo')} min)</button><button class="opt" data-v="full" aria-pressed="${mode==='full'}">Pełna: bloki po 90 przedmiotów, sceny 20 s (gra ok. ${est('full')} min)</button></div>
+  <label class="f">Tempo prób 2-back</label><div class="opts" id="pace"><button class="opt" data-v="fixed" aria-pressed="${pace==='fixed'}">Stałe: 2,5 s na przedmiot, brak odpowiedzi = błąd (zalecane)</button><button class="opt" data-v="wait" aria-pressed="${pace==='wait'}">Czeka na odpowiedź: kolejny przedmiot dopiero po TAK lub NIE</button></div>
   <div class="row"><button class="btn" id="go">Rozpocznij badanie</button></div></div></div>`;
-  let m=mode;
+  let m=mode,pc=pace;
+  document.querySelectorAll('#pace .opt').forEach(b=>b.onclick=()=>{pc=b.dataset.v;document.querySelectorAll('#pace .opt').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   document.querySelectorAll('#mode .opt').forEach(b=>b.onclick=()=>{m=b.dataset.v;document.querySelectorAll('#mode .opt').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   document.getElementById('go').onclick=()=>{
     const p=(document.getElementById('pid').value||'P001').trim();
     const d=+(p.match(/\d(?=\D*$)/)||['0'])[0];const order=d%2===0?'AB':'BA';
-    S={pid:p,mode:m,order,phase:'run',kss0:null,kss1:null,diff:null,vas0:null,vas1:null,trials:[],scenes:[],blocks:[],markers:[],t0:performance.now()};
-    mkNow('SESSION_START',{pid:p,order,mode:m});survey0()};
+    S={pid:p,mode:m,pace:pc,order,phase:'run',kss0:null,kss1:null,diff:null,vas0:null,vas1:null,trials:[],scenes:[],blocks:[],markers:[],t0:performance.now()};
+    mkNow('SESSION_START',{pid:p,order,mode:m,pace:pc});survey0()};
 }
 
 function kssHtml(id){return `<label class="f">Jak bardzo czujesz się teraz senna/senny?</label><div class="kss" id="${id}">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="opt" data-v="${n}" aria-pressed="false">${n}</button>`).join('')}</div><div class="kssl"><span>1 – całkowicie rozbudzona/y</span><span>9 – bardzo senna/y</span></div>`}
@@ -304,7 +306,7 @@ function runScene(phase,k){
 }
 function sceneQ(rec,mf){
   clearT();
-  app.innerHTML=`<div class="task fadein"><p class="q">${rec.question}</p><div style="display:flex;gap:16px"><button class="key" data-v="NIE"><kbd>F</kbd> NIE</button><button class="key" data-v="TAK"><kbd>J</kbd> TAK</button></div></div>`;
+  app.innerHTML=`<div class="task fadein"><p class="q">${rec.question}</p><div style="display:flex;gap:16px"><button class="key" data-v="NIE">NIE</button><button class="key" data-v="TAK">TAK</button></div></div>`;
   mk('QUESTION_ON',mf);const on=performance.now();
   const next=()=>{if(rec.k<3)runScene(rec.phase,rec.k);else if(rec.phase==='PRE')titleCard('Wersja próbna','Kilka przedmiotów na rozgrzewkę',practice);else survey1()};
   let chosen=false;const done=a=>{if(chosen)return;chosen=true;rec.answer=a;mkNow('RESPONSE',Object.assign({},mf,{key:a==='TAK'?'J':'F',rt:Math.round(performance.now()-on),correct:a===rec.correct?1:0}));
@@ -328,14 +330,15 @@ function finale(res){
 /* ---------- 2-back block runner ---------- */
 function runBlock(b,trials,training,done){
   clearT();
-  app.innerHTML=`<div class="task"><div class="card" id="cd"></div><div class="keys"><button class="key" data-v="NIE"><kbd>F</kbd> NIE</button><button class="key" data-v="TAK"><kbd>J</kbd> TAK</button></div></div>`;
+  app.innerHTML=`<div class="task"><div class="card" id="cd"></div><div class="keys"><button class="key" data-v="NIE">NIE</button><button class="key" data-v="TAK">TAK</button></div></div>`;
   const cd=document.getElementById('cd');const recs=[];let i=0;
   const keysEl=[...document.querySelectorAll('.key')];
   const bf={block:b.n,set:b.id};
   mk('BLOCK_ON',bf);
   const respond=r=>{if(!cur||cur.resp!==null)return;cur.resp=r;cur.rt=Math.round(performance.now()-cur.on);keysEl.forEach(x=>x.classList.toggle('sel',x.dataset.v===r));
     mkNow('RESPONSE',{block:b.n,trial:cur.i+1,key:r==='TAK'?'J':'F',rt:cur.rt});
-    if(training&&cur.i>=2){const ok=(r==='TAK')===cur.tr.target;cd.classList.add(ok?'ok':'no');T(()=>cd.classList.remove('ok','no'),300)}};
+    if(training&&cur.i>=2){const ok=(r==='TAK')===cur.tr.target;cd.classList.add(ok?'ok':'no');T(()=>cd.classList.remove('ok','no'),300)}
+    if(cur.waiting){const f=cur.fin;T(f,400)}};
   onKey(e=>{if(e.code==='KeyJ')respond('TAK');if(e.code==='KeyF')respond('NIE')});
   keysEl.forEach(x=>x.onpointerdown=e=>{e.preventDefault();respond(x.dataset.v)});
   const finish=()=>{mkNow('BLOCK_OFF',bf);const sc=recs.filter(r=>r.scorable),acc=sc.length?Math.round(100*sc.filter(r=>r.correct).length/sc.length):0;
@@ -345,9 +348,11 @@ function runBlock(b,trials,training,done){
     const tr=trials[i];keysEl.forEach(x=>x.classList.remove('sel'));cur={i,tr,on:performance.now(),resp:null,rt:null};cd.innerHTML=objHtml(tr.s);
     mk('STIM_ON',{block:b.n,trial:i+1,item:tr.s,target:tr.target?1:0,lure:tr.lure?1:0});
     T(()=>{cd.innerHTML='';mk('STIM_OFF',{block:b.n,trial:i+1})},CFG.stim);
-    T(()=>{const c=cur,out=tr.target?(c.resp==='TAK'?'hit':c.resp==='NIE'?'miss':'miss_brak'):(c.resp==='TAK'?'FA':c.resp==='NIE'?'CR':'brak');
+    const rec=()=>{const c=cur,out=tr.target?(c.resp==='TAK'?'hit':c.resp==='NIE'?'miss':'miss_brak'):(c.resp==='TAK'?'FA':c.resp==='NIE'?'CR':'brak');
       const r={pid:S.pid,block:b.n,set:b.id,trial:i+1,stimulus:tr.s,is_target:tr.target?1:0,is_lure:tr.lure?1:0,response:c.resp||'brak',correct:c.resp!==null&&(c.resp==='TAK')===tr.target?1:0,outcome:out,rt_ms:c.rt??'',onset_ms:Math.round(c.on-S.t0),scorable:i>=2};
-      recs.push(r);if(!training)S.trials.push(r);i++;next()},CFG.stim+CFG.isi);
+      recs.push(r);if(!training)S.trials.push(r);i++;next()};
+    cur.fin=rec;
+    T(()=>{if(S.pace==='wait'&&cur.resp===null){cur.waiting=true;mk('WAIT_RESPONSE',{block:b.n,trial:i+1})}else rec()},CFG.stim+CFG.isi);
   };
   T(next,1000);
   skipBtn(()=>{mkNow('BLOCK_OFF',Object.assign({skipped:1},bf));if(!training&&recs.length)S.blocks.push(stats(Object.assign({},b,{name:b.name+' (przerwany)'}),recs));done(recs.length?{acc:Math.round(100*recs.filter(r=>r.scorable&&r.correct).length/Math.max(1,recs.filter(r=>r.scorable).length))}:null)});
@@ -420,7 +425,7 @@ function results(){
   const ts=t=>{const s=Math.floor(t/1000);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
   app.innerHTML=`<div class="res fadein"><div class="wrap">
   <h1>Wyniki sesji <span style="font-family:'Source Sans 3',sans-serif;font-weight:700">${esc(S.pid)}</span></h1>
-  <p class="note">Widok badacza. Kolejność scen: ${S.order==='AB'?'A przed grą, B po grze':'B przed grą, A po grze'}. Bloki po ${CFG[S.mode].block} przedmiotów, przedmiot 1,5 s + przerwa 1 s. Pierwsze dwie próby bloku nie są punktowane. Czas sesji: ${ts(S.markers.length?S.markers[S.markers.length-1].t:0)}.</p>
+  <p class="note">Widok badacza. Kolejność scen: ${S.order==='AB'?'A przed grą, B po grze':'B przed grą, A po grze'}. Bloki po ${CFG[S.mode].block} przedmiotów, przedmiot 1,5 s + przerwa 1 s, tempo: ${S.pace==='wait'?'czeka na odpowiedź':'stałe'}. Pierwsze dwie próby bloku nie są punktowane. Czas sesji: ${ts(S.markers.length?S.markers[S.markers.length-1].t:0)}.</p>
   <div class="grid2">
    <div class="panel"><h3>Wydajność w 2-back</h3>${B.length?`<div class="scroll"><table><thead><tr><th>Blok</th><th>Trafność</th><th>Trafienia</th><th>FA</th><th>Braki</th><th>d′</th><th>Mediana RT</th></tr></thead><tbody>${B.map(b=>`<tr><td>${b.n}. ${esc(b.name)}</td><td>${b.acc}%</td><td>${b.hits}/${b.targets}</td><td>${b.fa}</td><td>${b.om}</td><td>${b.d}</td><td>${b.med??'–'} ms</td></tr>`).join('')}</tbody></table></div>
    <div class="bars" style="margin-top:14px"><div class="note">d′</div>${B.map(b=>`<div class="r"><span>Blok ${b.n}</span><div class="t"><span style="width:${Math.max(0,Math.min(100,b.d/4*100))}%"></span></div><span class="v">${b.d}</span></div>`).join('')}<div class="note" style="margin-top:8px">Mediana RT poprawnych odpowiedzi</div>${B.map(b=>`<div class="r"><span>Blok ${b.n}</span><div class="t"><span style="width:${(b.med||0)/maxRt*100}%;background:#c9973f"></span></div><span class="v">${b.med??'–'} ms</span></div>`).join('')}</div>`:'<p class="note">Bloki pominięto.</p>'}</div>
