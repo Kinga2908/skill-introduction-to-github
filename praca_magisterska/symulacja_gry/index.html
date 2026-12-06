@@ -187,7 +187,7 @@ laska:['Laska','<path d="M70 52 Q70 22 100 22 Q130 22 130 52" fill="none" stroke
 const NAMES={ges:'Gęś',szalik:'Szalik',latarnia:'Latarnia',skrzypce:'Skrzypce',noz:'Nóż',fartuch:'Fartuch',garnek:'Garnek',chochla:'Chochla',talerz:'Talerz',jablko:'Jabłko',gazeta:'Gazeta',kalamarz:'Kałamarz',monokl:'Monokl',parasol:'Parasol',zegar:'Zegar',kosz:'Kosz',waga:'Waga',worek:'Worek',kapusta:'Kapusta',jablka:'Jabłka',szkatulka:'Szkatułka'};
 O.klejnot[0]='Karbunkuł';
 const label=k=>O[k]?O[k][0]:NAMES[k]||k;
-const PHOTO=Object.fromEntries(['zegarek','kapelusz','klucz','ges','laska','rekawiczka','szalik','latarnia','moneta','but'].map(k=>[k,`img/obj_${k}.png`]));
+const PHOTO=Object.fromEntries(['zegarek','kapelusz','klucz','ges','laska','rekawiczka','szalik','latarnia','moneta','but','lupa','fajka','skrzypce','ksiazka','swiecznik','list','pioro','noz','fartuch','garnek','klejnot','chochla','talerz','jablko','gazeta','kalamarz','monokl','parasol','zegar','kosz'].map(k=>[k,`img/obj_${k}.png`]));
 Object.values(PHOTO).forEach(src=>{const i=new Image();i.src=src});
 const objHtml=k=>PHOTO[k]?`<img src="${PHOTO[k]}" alt="${label(k)}">`:O[k]?`<svg viewBox="0 0 200 200" aria-label="${label(k)}">${O[k][1]}</svg>`:`<div class="ph"><span>${label(k)}</span><small>zdjęcie wkrótce</small></div>`;
 
@@ -439,7 +439,7 @@ function results(){
   </div>
   <div class="panel" style="margin-top:20px"><h3>Uwagi do tej wersji</h3><ul class="m">
     <li><b>Fabuła bez czytania.</b> Każda scena trwa dokładnie 6 s i przechodzi sama. Każdy uczestnik ma więc tak samo długie przerwy.</li>
-    <li><b>Zestawy przedmiotów:</b> po 8 na scenę. Scena 1 (bójka) ma już komplet Twoich zdjęć, do tego zegarek i klucz. Pozostałe przedmioty to na razie rysunki albo karty z nazwą.</li>
+    <li><b>Zestawy przedmiotów:</b> po 8 na scenę. Sceny 1–4 mają komplet Twoich zdjęć. W scenach 5 i 6 brakuje jeszcze wagi, worka, kapusty, jabłek, szkatułki i walizki (na razie karty z nazwą).</li>
     <li><b>Sceny miejskie</b> to Twoje przykłady przycięte do 16:9. Zestaw A: ${SCN.A.map(s=>s.id).join(', ')}, zestaw B: ${SCN.B.map(s=>s.id).join(', ')}. Do badania lepiej wygenerować 6 scen jednym poleceniem, żeby miały ten sam styl i podobną liczbę obiektów.</li>
     <li><b>Walidacja</b> (5 punktów) jest po kalibracji i przed sceną POST. W badaniu Titta zapisze tu dokładność w stopniach.</li>
     <li><b>Znaczniki</b> są zapisywane w klatce, w której obraz pojawia się na ekranie. W PsychoPy robi się to przez <code>win.callOnFlip</code>.</li></ul></div>
