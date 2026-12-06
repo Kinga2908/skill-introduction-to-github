@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: a moody gaslit Victorian case, as in the reference photos supplied by the researcher
-   IDEA the participant steps into foggy London and Baker Street; evidence arrives on a parchment card
+   IDEA the participant steps into foggy London and Baker Street; each story scene opens a stack of evidence from that scene, shown on a parchment card
    PICTURE the supplied photographs, full bleed behind each story screen; the street photos are the scene stimuli
    COLOUR near-black sepia #0f0b08, gaslight brass #c9973f, parchment #dccfb2, carbuncle sapphire #2d5bd1
    TYPE IM Fell English for titles and dialogue, Source Sans 3 for controls and the researcher view
@@ -105,6 +105,23 @@ ul.m{padding-left:20px;margin:0}ul.m li{margin:0 0 8px}
 @media(max-width:700px){.grid2,.paths{grid-template-columns:minmax(0,1fr)}.kss{grid-template-columns:repeat(5,minmax(0,1fr))}.key{min-width:110px}.story::after{background:linear-gradient(0deg,rgba(8,5,3,.92) 30%,rgba(8,5,3,.2) 75%)}.dlg p{font-size:17px}}
 @media(prefers-reduced-motion:no-preference){.fadein{animation:fi .6s ease-out}@keyframes fi{from{opacity:0}}}
 @media(prefers-reduced-motion:reduce){.dot{transition:none}}
+/* v4: auto-advancing story scenes, placeholder object cards, marker log */
+.story .cap{position:absolute;z-index:2;left:max(4vw,16px);bottom:max(6vh,24px);width:min(640px,calc(100% - 32px))}
+.story .cap .st{font-size:14px;color:var(--brass2);letter-spacing:.04em;margin-bottom:6px}
+.story .cap h2{font-size:clamp(32px,4.6vw,50px);margin:0 0 10px}
+.story .cap p{margin:0;font-family:"IM Fell English",Georgia,serif;font-size:clamp(20px,2.3vw,25px);line-height:1.4;color:#efe3cc}
+.story .cap .fb{font-family:"Source Sans 3",sans-serif;font-size:15px;color:#dfe6fb;margin-top:12px;border-left:3px solid var(--sap2);padding-left:10px}
+.timebar{height:3px;background:#ffffff22;border-radius:2px;margin-top:18px;overflow:hidden}
+.timebar span{display:block;height:100%;width:0;background:var(--brass2)}
+.timebar.run span{width:100%;transition:width linear}
+.ph{width:86%;height:86%;border:2px dashed #b9a57e;border-radius:6px;display:grid;place-items:center;align-content:center;gap:4px;text-align:center}
+.ph span{font-family:"IM Fell English",Georgia,serif;font-size:clamp(28px,4.4vmin,40px);color:#2b2016}
+.ph small{font-size:12px;color:#8a7a5c}
+.scenes6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tl td:nth-child(2){text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.tl td:nth-child(3){text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted);white-space:normal}
+.tag{display:inline-block;font-size:12px;padding:1px 6px;border-radius:4px;background:#2d5bd133;color:#bcd0fb}
+@media(max-width:700px){.scenes6{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -112,12 +129,26 @@ ul.m{padding-left:20px;margin:0}ul.m li{margin:0 0 8px}
 <script>
 {
 const app=document.getElementById('app');
-/* timing: object 1500 ms + blank 1000 ms = 2.5 s per item, so 48 items still take 2 min per block */
-const CFG={demo:{train:8,block:16},full:{train:8,block:48},stim:1500,isi:1000,scene:10000,cross:1000,calibPt:1600};
-const SEEDS=[11,23,37,41,53];
-const IMG={londyn:'img/londyn.jpg',hw:'img/holmes_watson.jpg',biurko:'img/biurko.jpg',lupa:'img/holmes_lupa.jpg',szk:'img/szkatulka.jpg',ring:'img/pierscien.jpg'};
-const SC={PRE:{src:'img/ulica_powoz.jpg',w:1792,h:1024,q:'Czy na ulicy był pies?',a:'TAK',label:'ulica z powozem i detektywem'},POST:{src:'img/ulica_deszcz.jpg',w:551,h:464,q:'Czy na ulicy był rower?',a:'NIE',label:'deszczowa ulica z powozem'}};
-let S={pid:'P001',mode:'demo',phase:'start',kss0:null,kss1:null,diff:null,vas0:null,vas1:null,trials:[],scenes:{},blocks:[]};
+/* timing: object 1500 ms + blank 1000 ms = 2.5 s per item.
+   full: 6 blocks x 90 items = 22.5 min of 2-back; with practice and 7 story scenes of 6 s the game takes ~24 min */
+const CFG={demo:{train:12,block:16,scene:8000},full:{train:16,block:90,scene:20000},stim:1500,isi:1000,story:6000,cross:1000,calibPt:1600,valPt:1200};
+const SEEDS=[11,23,37,41,53,67];
+const IMG={londyn:'img/londyn.jpg',hw:'img/holmes_watson.jpg',fin:'img/fab7_final.jpg'};
+/* two matched sets of 3 Christmas street scenes, all cropped to 16:9; set order counterbalanced by participant code */
+const SCN={
+ A:[{id:'A1',src:'img/scena_A1.jpg',q:'Czy na ulicy był rower?',a:'NIE'},{id:'A2',src:'img/scena_A2.jpg',q:'Czy na ulicy był bałwan?',a:'NIE'},{id:'A3',src:'img/scena_A3.jpg',q:'Czy przed kościołem stały sanie?',a:'TAK'}],
+ B:[{id:'B1',src:'img/scena_B1.jpg',q:'Czy na ulicy był piętrowy omnibus?',a:'TAK'},{id:'B2',src:'img/scena_B2.jpg',q:'Czy w witrynie były lalki?',a:'TAK'},{id:'B3',src:'img/scena_B3.jpg',q:'Czy w tle jechał pociąg?',a:'NIE'}]};
+const SW=1600,SH=900;
+/* six story scenes; each one opens a 2-back block built from its own 8 objects */
+const SETS=[
+ {id:'bojka',name:'Bójka na ulicy',img:'img/fab1_ulica.jpg',line:'Poranek Bożego Narodzenia. W ulicznej bójce ktoś gubi kapelusz i gęś.',items:['kapelusz','ges','laska','rekawiczka','szalik','latarnia','moneta','but']},
+ {id:'baker',name:'Baker Street 221B',img:'img/fab2_baker.jpg',line:'Posłaniec Peterson przynosi znalezisko do Holmesa.',items:['lupa','fajka','skrzypce','ksiazka','swiecznik','list','zegarek','pioro']},
+ {id:'kuchnia',name:'Kuchnia Petersona',img:'img/fab3_kuchnia.jpg',line:'Żona Petersona szykuje gęś. W środku błyszczy niebieski kamień.',items:['ges','noz','fartuch','garnek','klejnot','chochla','talerz','jablko']},
+ {id:'gazeta',name:'Ogłoszenie w gazecie',img:'img/fab4_gazeta.jpg',line:'Holmes daje ogłoszenie. Po kapelusz zgłasza się Henry Baker.',items:['gazeta','kalamarz','kapelusz','monokl','parasol','list','zegar','pioro']},
+ {id:'targ',name:'Targ w Covent Garden',img:'img/fab5_targ.jpg',line:'Trop prowadzi na targ, do handlarza gęsi.',items:['kosz','waga','ges','worek','kapusta','latarnia','moneta','jablka']},
+ {id:'ryder',name:'Konfrontacja z Ryderem',img:'img/fab6_ryder.jpg',line:'James Ryder, służący z hotelu Cosmopolitan, przyznaje się do kradzieży.',items:['klucz','szkatulka','klejnot','walizka','swiecznik','rekawiczka','list','laska']}];
+const TRAIN=['zegarek','klucz','lupa','moneta','ksiazka','fajka'];
+let S={};
 let timers=[],cur=null,sampler=null,keyH=null;
 const T=(f,ms)=>{const id=setTimeout(f,ms);timers.push(id);return id};
 const onKey=f=>{if(keyH)document.removeEventListener('keydown',keyH);keyH=f;if(f)document.addEventListener('keydown',f)};
@@ -125,9 +156,16 @@ const clearT=()=>{timers.forEach(clearTimeout);timers=[];if(sampler){clearInterv
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rng=seed=>{let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647};
 const skipBtn=f=>{const b=document.createElement('button');b.className='skip';b.textContent='Pomiń ›';b.title='Tylko w symulacji';b.onclick=()=>{clearT();f()};app.appendChild(b)};
-Object.values(IMG).concat(Object.values(SC).map(s=>s.src)).forEach(src=>{const i=new Image();i.src=src});
+[...Object.values(IMG),...SETS.map(s=>s.img),...SCN.A.map(s=>s.src),...SCN.B.map(s=>s.src)].forEach(src=>{const i=new Image();i.src=src});
 
-/* ---------- evidence objects (viewBox 0 0 200 200), shown on a parchment card ---------- */
+/* ---------- event markers ----------
+   Logged on the next animation frame after the screen changes, i.e. close to when it is drawn.
+   In PsychoPy the same call goes into win.callOnFlip() and Titta stores it on the eye-tracker clock. */
+const mk=(ev,f={})=>{const push=()=>S.markers.push({t:Math.round(performance.now()-S.t0),ev,f});requestAnimationFrame(push)};
+const mkNow=(ev,f={})=>S.markers.push({t:Math.round(performance.now()-S.t0),ev,f});
+const fstr=f=>Object.entries(f).map(([k,v])=>`${k}=${v}`).join(' ');
+
+/* ---------- evidence objects (viewBox 0 0 200 200) ---------- */
 const O={
 zegarek:['Zegarek','<defs><radialGradient id="gz" cx=".35" cy=".3"><stop offset="0" stop-color="#f1d27a"/><stop offset="1" stop-color="#9a7322"/></radialGradient></defs><rect x="92" y="18" width="16" height="16" rx="3" fill="#9a7322"/><circle cx="100" cy="112" r="70" fill="url(#gz)"/><circle cx="100" cy="112" r="57" fill="#f8f2df" stroke="#7a5a1a" stroke-width="2"/><g stroke="#2a2a2a" stroke-width="3">'+[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>{const a=i*Math.PI/6;return `<line x1="${(100+46*Math.sin(a)).toFixed(1)}" y1="${(112-46*Math.cos(a)).toFixed(1)}" x2="${(100+53*Math.sin(a)).toFixed(1)}" y2="${(112-53*Math.cos(a)).toFixed(1)}"/>`}).join('')+'</g><line x1="100" y1="112" x2="100" y2="74" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round"/><line x1="100" y1="112" x2="128" y2="124" stroke="#1a1a1a" stroke-width="4" stroke-linecap="round"/>'],
 klucz:['Klucz','<defs><linearGradient id="gk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e7c46a"/><stop offset="1" stop-color="#8f6a1f"/></linearGradient></defs><g fill="url(#gk)" stroke="#6b4e15" stroke-width="2"><circle cx="52" cy="100" r="30"/><rect x="76" y="92" width="100" height="16" rx="4"/><rect x="146" y="106" width="12" height="26"/><rect x="164" y="106" width="10" height="18"/></g><circle cx="52" cy="100" r="14" fill="#dccfb2" stroke="#6b4e15" stroke-width="2"/>'],
@@ -145,49 +183,60 @@ swiecznik:['Świecznik','<path d="M100 18 Q112 36 100 50 Q88 36 100 18 Z" fill="
 walizka:['Walizka','<path d="M78 58 L78 42 Q78 34 86 34 L114 34 Q122 34 122 42 L122 58" fill="none" stroke="#3b2414" stroke-width="9"/><rect x="24" y="58" width="152" height="108" rx="10" fill="#7f5230"/><rect x="62" y="58" width="12" height="108" fill="#553419"/><rect x="126" y="58" width="12" height="108" fill="#553419"/>'],
 laska:['Laska','<path d="M70 52 Q70 22 100 22 Q130 22 130 52" fill="none" stroke="#3b2414" stroke-width="12" stroke-linecap="round"/><line x1="130" y1="52" x2="118" y2="184" stroke="#3b2414" stroke-width="12" stroke-linecap="round"/><rect x="122" y="60" width="16" height="10" fill="#c9a23a" transform="rotate(5 130 65)"/>']
 };
-const KEYS=Object.keys(O);
+
+const NAMES={ges:'Gęś',szalik:'Szalik',latarnia:'Latarnia',skrzypce:'Skrzypce',noz:'Nóż',fartuch:'Fartuch',garnek:'Garnek',chochla:'Chochla',talerz:'Talerz',jablko:'Jabłko',gazeta:'Gazeta',kalamarz:'Kałamarz',monokl:'Monokl',parasol:'Parasol',zegar:'Zegar',kosz:'Kosz',waga:'Waga',worek:'Worek',kapusta:'Kapusta',jablka:'Jabłka',szkatulka:'Szkatułka'};
+O.klejnot[0]='Karbunkuł';
+const label=k=>O[k]?O[k][0]:NAMES[k]||k;
 const PHOTO={zegarek:'img/obj_zegarek.png',kapelusz:'img/obj_kapelusz.png',klucz:'img/obj_klucz.png'};
 Object.values(PHOTO).forEach(src=>{const i=new Image();i.src=src});
-const objSvg=k=>PHOTO[k]?`<img src="${PHOTO[k]}" alt="${O[k][0]}">`:`<svg viewBox="0 0 200 200" aria-label="${O[k][0]}">${O[k][1]}</svg>`;
+const objHtml=k=>PHOTO[k]?`<img src="${PHOTO[k]}" alt="${label(k)}">`:O[k]?`<svg viewBox="0 0 200 200" aria-label="${label(k)}">${O[k][1]}</svg>`:`<div class="ph"><span>${label(k)}</span><small>zdjęcie wkrótce</small></div>`;
 
 /* ---------- fixed 2-back sequences (identical for every participant) ---------- */
-function seq(n,seed){
+function seq(n,seed,keys){
   const r=rng(seed),out=[];
   for(let i=0;i<n;i++){
     let s,tg=false,lu=false;const p=r();
     if(i>=2&&p<.3){s=out[i-2].s;tg=true}
     else if(i>=3&&p<.42){const c=r()<.5?out[i-1].s:out[i-3].s;if(c!==out[i-2].s){s=c;lu=true}}
-    if(s===undefined){do{s=KEYS[Math.floor(r()*KEYS.length)]}while((i>=2&&s===out[i-2].s)||(i>=1&&s===out[i-1].s))}
+    if(s===undefined){do{s=keys[Math.floor(r()*keys.length)]}while((i>=2&&s===out[i-2].s)||(i>=1&&s===out[i-1].s))}
     out.push({s,target:tg,lure:lu});
   }
   return out;
 }
 
-/* ---------- screens ---------- */
-const STAGES=['Etap I – Tajemnicza sprawa','Etap II – Odnalezione ślady','Etap III – Analiza dokumentów','Etap IV – Ostatnie dowody','Etap V – Rozwiązanie sprawy'];
-const BLOCKS=['Blok I – Odnalezione ślady','Blok II – Analiza dokumentów','Blok III – Łączenie materiałów','Blok IV – Ostatnie dowody'];
-function story(o){
-  clearT();
-  app.innerHTML=`<div class="story fadein"><img src="${o.img}" alt=""><div class="dlg"><div class="st">${o.stage!=null?STAGES[o.stage]:''}</div>${o.title?`<h2>${o.title}</h2>`:''}${o.fb||''}<div class="who">Sherlock Holmes</div>${o.paras.map(p=>`<p>${p}</p>`).join('')}${o.stage!=null?`<div class="prog">${STAGES.map((_,i)=>`<i class="${i<=o.stage?'on':''}"></i>`).join('')}</div>`:''}<div class="row"><button class="btn" id="go">${o.btn} <span class="hint">spacja</span></button></div></div></div>`;
-  onKey(e=>{if(e.code==='Space'){e.preventDefault();clearT();o.next()}});
-  const g=document.getElementById('go');g.onclick=()=>{clearT();o.next()};g.focus();
-  skipBtn(o.next);
-}
+/* ---------- generic screens ---------- */
 function titleCard(title,sub,next){
   clearT();
   app.innerHTML=`<div class="titlecard fadein"><div><h1>${title}</h1><div class="rule"></div>${sub?`<p class="fell" style="font-size:22px;margin:0 0 22px;color:#cbbba8">${sub}</p>`:''}<button class="btn" id="go">Rozpocznij <span class="hint">spacja</span></button></div></div>`;
   onKey(e=>{if(e.code==='Space'){e.preventDefault();clearT();next()}});
   const g=document.getElementById('go');g.onclick=()=>{clearT();next()};g.focus();
 }
+/* story scene: full-bleed picture, title and one line, advances by itself after a fixed time */
+function storyScene(o){
+  clearT();
+  app.innerHTML=`<div class="story fadein"><img src="${o.img}" alt=""><div class="cap"><div class="st">${o.st}</div><h2>${o.title}</h2><p>${o.line}</p>${o.fb?`<div class="fb">${o.fb}</div>`:''}<div class="timebar" id="tb"><span></span></div></div></div>`;
+  mk('STORY_ON',o.mf);
+  const tb=document.getElementById('tb');tb.querySelector('span').style.transitionDuration=CFG.story+'ms';requestAnimationFrame(()=>requestAnimationFrame(()=>tb.classList.add('run')));
+  const end=()=>{mkNow('STORY_OFF',o.mf);o.next()};
+  T(()=>{clearT();end()},CFG.story);
+  skipBtn(end);
+}
 
 function start(){
-  clearT();S.phase='start';
-  app.innerHTML=`<div class="bgphoto"><img src="${IMG.londyn}" alt=""></div><div class="wrap fadein"><h1>Tajemnica błękitnego karbunkułu</h1><div class="paper"><p class="note" style="margin-top:0">Ekran badacza. Symulacja: kursor myszy zastępuje eye-tracker, a przycisk „Pomiń” w rogu służy tylko do przeglądania etapów.</p>
-  <label class="f" for="pid">Kod uczestnika</label><input type="text" id="pid" value="${esc(S.pid)}" maxlength="12">
-  <label class="f">Długość bloków</label><div class="opts" id="mode"><button class="opt" data-v="demo" aria-pressed="${S.mode==='demo'}">Skrócona: 16 przedmiotów (ok. 40 s)</button><button class="opt" data-v="full" aria-pressed="${S.mode==='full'}">Pełna: 48 przedmiotów (2 min)</button></div>
+  clearT();
+  const pid=S.pid||'P001',mode=S.mode||'demo';
+  const est=m=>{const c=CFG[m];return Math.round((c.train*2.5+6*c.block*2.5+7*CFG.story/1000+20)/60)};
+  app.innerHTML=`<div class="bgphoto"><img src="${IMG.londyn}" alt=""></div><div class="wrap fadein"><h1>Tajemnica błękitnego karbunkułu</h1><div class="paper"><p class="note" style="margin-top:0">Ekran badacza. Kursor myszy zastępuje eye-tracker. Przycisk „Pomiń” w rogu służy tylko do przeglądania etapów i też zostawia znacznik.</p>
+  <label class="f" for="pid">Kod uczestnika <span class="note">(parzysta ostatnia cyfra: sceny A przed grą, B po grze; nieparzysta: odwrotnie)</span></label><input type="text" id="pid" value="${esc(pid)}" maxlength="12">
+  <label class="f">Długość</label><div class="opts" id="mode"><button class="opt" data-v="demo" aria-pressed="${mode==='demo'}">Skrócona: bloki po 16 przedmiotów, sceny 8 s (gra ok. ${est('demo')} min)</button><button class="opt" data-v="full" aria-pressed="${mode==='full'}">Pełna: bloki po 90 przedmiotów, sceny 20 s (gra ok. ${est('full')} min)</button></div>
   <div class="row"><button class="btn" id="go">Rozpocznij badanie</button></div></div></div>`;
-  document.querySelectorAll('#mode .opt').forEach(b=>b.onclick=()=>{S.mode=b.dataset.v;document.querySelectorAll('#mode .opt').forEach(x=>x.setAttribute('aria-pressed',x===b))});
-  document.getElementById('go').onclick=()=>{S.pid=(document.getElementById('pid').value||'P001').trim();S.trials=[];S.scenes={};S.blocks=[];S.t0=performance.now();survey0()};
+  let m=mode;
+  document.querySelectorAll('#mode .opt').forEach(b=>b.onclick=()=>{m=b.dataset.v;document.querySelectorAll('#mode .opt').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  document.getElementById('go').onclick=()=>{
+    const p=(document.getElementById('pid').value||'P001').trim();
+    const d=+(p.match(/\d(?=\D*$)/)||['0'])[0];const order=d%2===0?'AB':'BA';
+    S={pid:p,mode:m,order,phase:'run',kss0:null,kss1:null,diff:null,vas0:null,vas1:null,trials:[],scenes:[],blocks:[],markers:[],t0:performance.now()};
+    mkNow('SESSION_START',{pid:p,order,mode:m});survey0()};
 }
 
 function kssHtml(id){return `<label class="f">Jak bardzo czujesz się teraz senna/senny?</label><div class="kss" id="${id}">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="opt" data-v="${n}" aria-pressed="false">${n}</button>`).join('')}</div><div class="kssl"><span>1 – całkowicie rozbudzona/y</span><span>9 – bardzo senna/y</span></div>`}
@@ -195,120 +244,133 @@ function pick(id,cb){document.querySelectorAll(`#${id} .opt`).forEach(b=>b.oncli
 function survey0(){
   clearT();
   app.innerHTML=`<div class="bgphoto"><img src="${IMG.londyn}" alt=""></div><div class="wrap fadein"><h2>Zanim zaczniemy</h2><div class="paper">${kssHtml('k0')}<label class="f" for="vas0">Zmęczenie psychiczne teraz: <b id="vv0">50</b> / 100</label><input type="range" id="vas0" min="0" max="100" value="50"><div class="row"><button class="btn" id="go">Dalej</button></div></div></div>`;
-  S.kss0=null;pick('k0',v=>S.kss0=v);
+  pick('k0',v=>S.kss0=v);
   const vas=document.getElementById('vas0');vas.oninput=()=>document.getElementById('vv0').textContent=vas.value;
-  document.getElementById('go').onclick=()=>{S.vas0=+vas.value;calib()};skipBtn(calib);
+  const go=()=>{S.vas0=+vas.value;mkNow('SURVEY',{phase:'PRE',kss:S.kss0??'NA',vas:S.vas0});calib()};
+  document.getElementById('go').onclick=go;skipBtn(go);
 }
 
-/* ---------- calibration: 9 points, each shrinks over ~1.1 s and holds ---------- */
-function calib(){
-  clearT();
+/* ---------- calibration (9 points) and validation (5 points) ---------- */
+function dots(pts,dur,lead,done){
   app.innerHTML=`<div class="task" id="t"></div>`;
-  const t=document.getElementById('t');const pts=[[.5,.5],[.1,.1],[.9,.1],[.5,.1],[.1,.5],[.9,.5],[.1,.9],[.5,.9],[.9,.9]];
-  const d=document.createElement('div');d.className='dot';t.appendChild(d);
+  const t=document.getElementById('t');const d=document.createElement('div');d.className='dot';t.appendChild(d);
   const show=i=>{d.classList.remove('small');d.style.transition='none';d.style.left=pts[i][0]*100+'%';d.style.top=pts[i][1]*100+'%';void d.offsetWidth;d.style.transition='';T(()=>d.classList.add('small'),250)};
-  T(()=>show(0),1200);
-  pts.forEach((_,i)=>{if(i)T(()=>show(i),1200+i*CFG.calibPt)});
-  T(()=>{d.remove();T(()=>sceneIntro('PRE'),700)},1200+pts.length*CFG.calibPt);
-  skipBtn(()=>sceneIntro('PRE'));
+  pts.forEach((_,i)=>T(()=>show(i),lead+i*dur));
+  T(()=>{d.remove();T(done,500)},lead+pts.length*dur);
+}
+function calib(){
+  clearT();mk('CALIBRATION_ON');
+  const end=()=>{mkNow('CALIBRATION_OFF');validate('start',()=>sceneIntro('PRE'))};
+  dots([[.5,.5],[.1,.1],[.9,.1],[.5,.1],[.1,.5],[.9,.5],[.1,.9],[.5,.9],[.9,.9]],CFG.calibPt,1200,end);
+  skipBtn(end);
+}
+function validate(phase,next){
+  clearT();mk('VALIDATION_ON',{phase});
+  /* in the real study Titta returns accuracy and precision here; the session is recalibrated if accuracy > 1 deg */
+  const end=()=>{mkNow('VALIDATION',{phase,accuracy_deg:'NA',precision_deg:'NA'});next()};
+  dots([[.3,.3],[.7,.3],[.5,.5],[.3,.7],[.7,.7]],CFG.valPt,800,end);
+  skipBtn(end);
 }
 
-/* ---------- the same short notice before each city scene ---------- */
-function sceneIntro(tag){
+/* ---------- city scenes: same notice, then 3 scenes in a row ---------- */
+function sceneIntro(phase){
   clearT();
-  app.innerHTML=`<div class="titlecard fadein"><div class="intro"><h1>Ulice Londynu</h1><div class="rule"></div><p>Za chwilę zobaczysz zdjęcie ulicy. <b>Przyjrzyj się mu dokładnie.</b> Gdy zniknie, padnie jedno pytanie o to, co było na zdjęciu.</p><p style="font-size:18px;color:#cbbba8">Najpierw pojawi się krzyżyk: popatrz na niego.</p><button class="btn" id="go">Jestem gotowa/gotowy <span class="hint">spacja</span></button></div></div>`;
-  const go=()=>{clearT();runScene(tag)};
+  app.innerHTML=`<div class="titlecard fadein"><div class="intro"><h1>Ulice Londynu</h1><div class="rule"></div><p>Za chwilę zobaczysz trzy zdjęcia ulic. <b>Przyjrzyj się każdemu dokładnie.</b> Po każdym padnie jedno pytanie o to, co było na zdjęciu.</p><p style="font-size:18px;color:#cbbba8">Przed każdym zdjęciem pojawi się krzyżyk: popatrz na niego.</p><button class="btn" id="go">Jestem gotowa/gotowy <span class="hint">spacja</span></button></div></div>`;
+  const go=()=>{clearT();runScene(phase,0)};
   onKey(e=>{if(e.code==='Space'){e.preventDefault();go()}});
   const g=document.getElementById('go');g.onclick=go;g.focus();
-  skipBtn(()=>runScene(tag));
+  skipBtn(go);
 }
-
-/* ---------- city scene: fixation cross, photo for 10 s, one question ---------- */
-function runScene(tag){
+function sceneSet(phase){return SCN[phase==='PRE'?S.order[0]:S.order[1]]}
+function runScene(phase,k){
   clearT();
-  const sc=SC[tag];const pos=[[.3,.3],[.7,.3],[.3,.7],[.7,.7]][Math.floor(Math.random()*4)];
-  const rec={tag,cross:pos,samples:[],answer:null,correct:sc.a,question:sc.q};S.scenes[tag]=rec;
+  const sc=sceneSet(phase)[k];const pos=[[.3,.3],[.7,.3],[.3,.7],[.7,.7]][(k+(phase==='POST'?2:0))%4];
+  const role=phase==='PRE'&&k===0?'baseline':'sample';
+  const rec={phase,k:k+1,id:sc.id,src:sc.src,role,cross:pos,samples:[],answer:null,correct:sc.a,question:sc.q};S.scenes.push(rec);
+  const mf={phase,n:k+1,scene:sc.id,role};
   app.innerHTML=`<div class="task" id="t"><div class="scenebox" id="sb"><span class="cross" style="left:${pos[0]*100}%;top:${pos[1]*100}%">+</span></div></div>`;
+  mk('SCENE_FIX_ON',Object.assign({pos:pos.join('/')},mf));
   const t=document.getElementById('t'),sb=document.getElementById('sb');
-  const fit=()=>{const W=t.clientWidth*.96,H=t.clientHeight-40,r=sc.w/sc.h;let w=W,h=W/r;if(h>H){h=H;w=H*r}sb.style.width=w+'px';sb.style.height=h+'px'};
+  const fit=()=>{const W=t.clientWidth*.96,H=t.clientHeight-40,r=SW/SH;let w=W,h=W/r;if(h>H){h=H;w=H*r}sb.style.width=w+'px';sb.style.height=h+'px'};
   fit();const ro=new ResizeObserver(fit);ro.observe(t);
   let last=null;
   sb.addEventListener('pointermove',e=>{const b=sb.getBoundingClientRect();last=[(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]});
   sb.addEventListener('pointerleave',()=>last=null);
-  T(()=>{sb.innerHTML=`<img src="${sc.src}" alt="">`;const t0=performance.now();
+  const off=()=>{ro.disconnect();mkNow('SCENE_OFF',mf);sceneQ(rec,mf)};
+  T(()=>{sb.innerHTML=`<img src="${sc.src}" alt="">`;mk('SCENE_ON',mf);const t0=performance.now();
     sampler=setInterval(()=>{if(last&&last[0]>=0&&last[0]<=1&&last[1]>=0&&last[1]<=1)rec.samples.push([Math.round(performance.now()-t0),+last[0].toFixed(4),+last[1].toFixed(4)])},20);
-    T(()=>{ro.disconnect();sceneQ(tag)},CFG.scene)},CFG.cross);
-  skipBtn(()=>{ro.disconnect();sceneQ(tag)});
+    T(()=>{clearT();off()},CFG[S.mode].scene)},CFG.cross);
+  skipBtn(off);
 }
-function sceneQ(tag){
-  clearT();const rec=S.scenes[tag];
+function sceneQ(rec,mf){
+  clearT();
   app.innerHTML=`<div class="task fadein"><p class="q">${rec.question}</p><div style="display:flex;gap:16px"><button class="key" data-v="NIE"><kbd>F</kbd> NIE</button><button class="key" data-v="TAK"><kbd>J</kbd> TAK</button></div></div>`;
-  let chosen=false;const done=a=>{if(chosen)return;chosen=true;document.querySelectorAll('.key').forEach(b=>b.classList.toggle('sel',b.dataset.v===a));T(()=>{clearT();rec.answer=a;tag==='PRE'?intro():survey1()},350)};
+  mk('QUESTION_ON',mf);const on=performance.now();
+  const next=()=>{if(rec.k<3)runScene(rec.phase,rec.k);else if(rec.phase==='PRE')titleCard('Wersja próbna','Kilka przedmiotów na rozgrzewkę',practice);else survey1()};
+  let chosen=false;const done=a=>{if(chosen)return;chosen=true;rec.answer=a;mkNow('RESPONSE',Object.assign({},mf,{key:a==='TAK'?'J':'F',rt:Math.round(performance.now()-on),correct:a===rec.correct?1:0}));
+    document.querySelectorAll('.key').forEach(b=>b.classList.toggle('sel',b.dataset.v===a));T(()=>{clearT();next()},350)};
   onKey(e=>{if(e.code==='KeyF')done('NIE');if(e.code==='KeyJ')done('TAK')});
   document.querySelectorAll('.key').forEach(b=>b.onclick=()=>done(b.dataset.v));
-  skipBtn(()=>{rec.answer=null;tag==='PRE'?intro():survey1()});
+  skipBtn(next);
 }
 
-/* ---------- story flow ---------- */
-function intro(){
-  story({img:IMG.hw,stage:0,paras:['Baker Street 221B, dwa dni po Bożym Narodzeniu. — Z pokoju hrabiny Morcar w hotelu Cosmopolitan zniknął błękitny karbunkuł — mówi Holmes, nie wyjmując fajki z ust.','— Scotland Yard przywiózł skrzynie przedmiotów z miejsca zdarzenia i zupełnie się w nich pogubił. Potrzebuję kogoś o bystrym oku.'],btn:'Pomogę',next:()=>titleCard('Wersja próbna','Kilka przedmiotów na rozgrzewkę',()=>runBlock('Wersja próbna',seq(CFG[S.mode].train,99),true,afterTrain))});
+/* ---------- game flow ---------- */
+function practice(){runBlock({n:0,id:'proba',name:'Wersja próbna'},seq(CFG[S.mode].train,99,TRAIN),true,()=>titleCard('Test właściwy','',()=>storyFor(0,null)))}
+function storyFor(i,prev){
+  const s=SETS[i];
+  storyScene({img:s.img,st:`Scena ${i+1} z ${SETS.length}`,title:s.name,line:s.line,fb:prev?`Poprzednia partia dowodów: ${prev.acc}% poprawnych odpowiedzi.`:'',mf:{n:i+1,story:s.id},next:()=>block(i)});
 }
-function afterTrain(){
-  story({img:IMG.biurko,stage:1,title:'Test właściwy',paras:['Holmes rozkłada na stole przedmioty znalezione w hotelu i przysuwa lampę bliżej.'],btn:'Rozpocznij',next:()=>block(0)});
-}
-const AFTER=[
-  {img:IMG.lupa,stage:2,paras:['Do gabinetu trafiają raporty, listy i zeznania świadków. Holmes pochyla się nad nimi z lupą.'],btn:'Dalej'},
-  {img:IMG.szk,stage:3,paras:['Holmes łączy zebrane informacje. — Jesteśmy blisko — mruczy. — Jeszcze jedna partia.'],btn:'Dalej'},
-  {img:IMG.szk,stage:3,paras:['Została ostatnia partia dowodów. Za oknem gęstnieje mgła.'],btn:'Dalej'}
-];
-function block(i){runBlock(BLOCKS[i],seq(CFG[S.mode].block,SEEDS[i]),false,res=>afterBlock(i,res))}
-function afterBlock(i,res){
-  const fb=res?`<p class="fb">Poprawne odpowiedzi: ${res.acc}%. Postęp śledztwa: ${(i+1)*25}%.</p>`:'';
-  if(i<3)story(Object.assign({},AFTER[i],{fb,next:()=>block(i+1)}));
-  else story({img:IMG.ring,stage:4,fb,paras:['— Wszystko jasne. Karbunkuł ukradł James Ryder, hotelowy służący. Przestraszony, wepchnął klejnot do gardła gęsi na podwórzu swojej siostry.','— Bez Twojej pomocy szukałbym go do Nowego Roku. Dziękuję.'],btn:'Dalej',next:()=>sceneIntro('POST')});
+function block(i){const s=SETS[i];runBlock({n:i+1,id:s.id,name:s.name},seq(CFG[S.mode].block,SEEDS[i],s.items),false,res=>i<SETS.length-1?storyFor(i+1,res):finale(res))}
+function finale(res){
+  storyScene({img:IMG.fin,st:'Rozwiązanie',title:'Sprawa zamknięta',line:'— Bez Twojej pomocy szukałbym karbunkułu do Nowego Roku. Dziękuję.',fb:res?`Ostatnia partia dowodów: ${res.acc}% poprawnych odpowiedzi.`:'',mf:{n:7,story:'final'},next:()=>validate('post',()=>sceneIntro('POST'))});
 }
 
 /* ---------- 2-back block runner ---------- */
-function runBlock(name,trials,training,done){
+function runBlock(b,trials,training,done){
   clearT();
   app.innerHTML=`<div class="task"><div class="card" id="cd"></div><div class="keys"><button class="key" data-v="NIE"><kbd>F</kbd> NIE</button><button class="key" data-v="TAK"><kbd>J</kbd> TAK</button></div></div>`;
   const cd=document.getElementById('cd');const recs=[];let i=0;
   const keysEl=[...document.querySelectorAll('.key')];
-  const respond=r=>{if(!cur||cur.resp!==null)return;cur.resp=r;cur.rt=Math.round(performance.now()-cur.on);keysEl.forEach(b=>b.classList.toggle('sel',b.dataset.v===r));
+  const bf={block:b.n,set:b.id};
+  mk('BLOCK_ON',bf);
+  const respond=r=>{if(!cur||cur.resp!==null)return;cur.resp=r;cur.rt=Math.round(performance.now()-cur.on);keysEl.forEach(x=>x.classList.toggle('sel',x.dataset.v===r));
+    mkNow('RESPONSE',{block:b.n,trial:cur.i+1,key:r==='TAK'?'J':'F',rt:cur.rt});
     if(training&&cur.i>=2){const ok=(r==='TAK')===cur.tr.target;cd.classList.add(ok?'ok':'no');T(()=>cd.classList.remove('ok','no'),300)}};
   onKey(e=>{if(e.code==='KeyJ')respond('TAK');if(e.code==='KeyF')respond('NIE')});
-  document.querySelectorAll('.key').forEach(b=>b.onpointerdown=e=>{e.preventDefault();respond(b.dataset.v)});
-  const finish=()=>{const sc=recs.filter(r=>r.scorable),acc=sc.length?Math.round(100*sc.filter(r=>r.correct).length/sc.length):0;
-    if(!training)S.blocks.push(stats(name,recs));clearT();done({acc})};
+  keysEl.forEach(x=>x.onpointerdown=e=>{e.preventDefault();respond(x.dataset.v)});
+  const finish=()=>{mkNow('BLOCK_OFF',bf);const sc=recs.filter(r=>r.scorable),acc=sc.length?Math.round(100*sc.filter(r=>r.correct).length/sc.length):0;
+    if(!training)S.blocks.push(stats(b,recs));clearT();done({acc})};
   const next=()=>{
     if(i>=trials.length)return finish();
-    const tr=trials[i];keysEl.forEach(b=>b.classList.remove('sel'));cur={i,tr,on:performance.now(),resp:null,rt:null};cd.innerHTML=objSvg(tr.s);
-    T(()=>{cd.innerHTML=''},CFG.stim);
+    const tr=trials[i];keysEl.forEach(x=>x.classList.remove('sel'));cur={i,tr,on:performance.now(),resp:null,rt:null};cd.innerHTML=objHtml(tr.s);
+    mk('STIM_ON',{block:b.n,trial:i+1,item:tr.s,target:tr.target?1:0,lure:tr.lure?1:0});
+    T(()=>{cd.innerHTML='';mk('STIM_OFF',{block:b.n,trial:i+1})},CFG.stim);
     T(()=>{const c=cur,out=tr.target?(c.resp==='TAK'?'hit':c.resp==='NIE'?'miss':'miss_brak'):(c.resp==='TAK'?'FA':c.resp==='NIE'?'CR':'brak');
-      const r={pid:S.pid,block:name,trial:i+1,stimulus:tr.s,is_target:tr.target?1:0,is_lure:tr.lure?1:0,response:c.resp||'brak',correct:c.resp!==null&&(c.resp==='TAK')===tr.target?1:0,outcome:out,rt_ms:c.rt??'',onset_ms:Math.round(c.on-S.t0),scorable:i>=2};
+      const r={pid:S.pid,block:b.n,set:b.id,trial:i+1,stimulus:tr.s,is_target:tr.target?1:0,is_lure:tr.lure?1:0,response:c.resp||'brak',correct:c.resp!==null&&(c.resp==='TAK')===tr.target?1:0,outcome:out,rt_ms:c.rt??'',onset_ms:Math.round(c.on-S.t0),scorable:i>=2};
       recs.push(r);if(!training)S.trials.push(r);i++;next()},CFG.stim+CFG.isi);
   };
   T(next,1000);
-  skipBtn(()=>{if(!training&&recs.length)S.blocks.push(stats(name+' (przerwany)',recs));done(null)});
+  skipBtn(()=>{mkNow('BLOCK_OFF',Object.assign({skipped:1},bf));if(!training&&recs.length)S.blocks.push(stats(Object.assign({},b,{name:b.name+' (przerwany)'}),recs));done(recs.length?{acc:Math.round(100*recs.filter(r=>r.scorable&&r.correct).length/Math.max(1,recs.filter(r=>r.scorable).length))}:null)});
 }
 function zinv(p){const a=[-39.6968302866538,220.946098424521,-275.928510446969,138.357751867269,-30.6647980661472,2.50662827745924],b=[-54.4760987982241,161.585836858041,-155.698979859887,66.8013118877197,-13.2806815528857],c=[-.00778489400243029,-.322396458041136,-2.40075827716184,-2.54973253934373,4.37466414146497,2.93816398269878],d=[.00778469570904146,.32246712907004,2.445134137143,3.75440866190742];
   if(p<.02425){const q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
   if(p>1-.02425){const q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
   const q=p-.5,r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)}
-function stats(name,recs){
+function stats(b,recs){
   const sc=recs.filter(r=>r.scorable),tg=sc.filter(r=>r.is_target),nt=sc.filter(r=>!r.is_target);
   const hits=tg.filter(r=>r.outcome==='hit').length,fa=nt.filter(r=>r.outcome==='FA').length,om=sc.filter(r=>r.response==='brak').length;
   const H=(hits+.5)/(tg.length+1),F=(fa+.5)/(nt.length+1);
-  const rts=sc.filter(r=>r.correct&&r.rt_ms!=='').map(r=>r.rt_ms).sort((a,b)=>a-b);
-  return{name,n:sc.length,acc:sc.length?Math.round(100*sc.filter(r=>r.correct).length/sc.length):0,hits,targets:tg.length,fa,om,d:+(zinv(H)-zinv(F)).toFixed(2),med:rts.length?rts[Math.floor(rts.length/2)]:null};
+  const rts=sc.filter(r=>r.correct&&r.rt_ms!=='').map(r=>r.rt_ms).sort((a,c)=>a-c);
+  return{n:b.n,name:b.name,cnt:sc.length,acc:sc.length?Math.round(100*sc.filter(r=>r.correct).length/sc.length):0,hits,targets:tg.length,fa,om,d:+(zinv(H)-zinv(F)).toFixed(2),med:rts.length?rts[Math.floor(rts.length/2)]:null};
 }
 
 function survey1(){
   clearT();
   app.innerHTML=`<div class="bgphoto"><img src="${IMG.londyn}" alt=""></div><div class="wrap fadein"><h2>Na koniec</h2><div class="paper">${kssHtml('k1')}<label class="f" for="vas1">Zmęczenie psychiczne teraz: <b id="vv1">50</b> / 100</label><input type="range" id="vas1" min="0" max="100" value="50"><label class="f">Jak trudna była praca z dowodami?</label><div class="opts" id="df">${[1,2,3,4,5,6,7].map(n=>`<button class="opt" data-v="${n}" aria-pressed="false">${n}</button>`).join('')}</div><div class="kssl"><span>1 – bardzo łatwa</span><span>7 – bardzo trudna</span></div><div class="row"><button class="btn" id="go">Zakończ</button></div></div></div>`;
-  S.kss1=null;S.diff=null;pick('k1',v=>S.kss1=v);pick('df',v=>S.diff=v);
+  pick('k1',v=>S.kss1=v);pick('df',v=>S.diff=v);
   const vas=document.getElementById('vas1');vas.oninput=()=>document.getElementById('vv1').textContent=vas.value;
-  document.getElementById('go').onclick=()=>{S.vas1=+vas.value;results()};skipBtn(results);
+  const go=()=>{S.vas1=+vas.value;mkNow('SURVEY',{phase:'POST',kss:S.kss1??'NA',vas:S.vas1,difficulty:S.diff??'NA'});mkNow('SESSION_END');results()};
+  document.getElementById('go').onclick=go;skipBtn(go);
 }
 
 /* ---------- pseudo-gaze metrics (cursor as a stand-in for gaze) ---------- */
@@ -321,8 +383,8 @@ function fixations(sm){
   }
   return fx;
 }
-function metrics(rec,ar){
-  if(!rec||!rec.samples.length)return null;
+function metrics(rec){
+  if(!rec||!rec.samples.length)return null;const ar=SW/SH;
   const fx=fixations(rec.samples);if(fx.length<3)return{fx,n:fx.length};
   const tot=fx.reduce((a,f)=>a+f.dur,0);
   const cfp=fx.filter(f=>((f.x-.5)/(1/3))**2+((f.y-.5)/(1/3))**2<=1).reduce((a,f)=>a+f.dur,0)/tot;
@@ -335,44 +397,59 @@ function metrics(rec,ar){
   const cell=f=>Math.min(3,Math.floor(f.x*4))+'-'+Math.min(2,Math.floor(f.y*3));
   return{fx,n:fx.length,cfp,disp,rr:R,rri:R-ch,ec:new Set(fx.filter(f=>f.t<2000).map(cell)).size/12,f5:new Set(fx.slice(0,5).map(cell)).size};
 }
-function pathView(tag,m){
-  const sc=SC[tag],W=sc.w,H=sc.h,fx=m&&m.fx?m.fx:[],k=W/1000;
-  return `<div class="pv"><img src="${sc.src}" alt=""><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><ellipse cx="${W/2}" cy="${H/2}" rx="${W/3}" ry="${H/3}" fill="none" stroke="#7fa2f0" stroke-dasharray="${12*k} ${9*k}" stroke-width="${3*k}"/><polyline points="${fx.map(f=>`${f.x*W},${f.y*H}`).join(' ')}" fill="none" stroke="#efe3cc" stroke-width="${3*k}"/>${fx.map((f,i)=>`<circle cx="${f.x*W}" cy="${f.y*H}" r="${Math.min(50,8+f.dur/30)*k}" fill="${i<5?'#2d5bd1':'#e6bf72'}" fill-opacity=".8" stroke="#000" stroke-width="${2*k}"/>`).join('')}</svg></div>`;
+function pathView(rec,m){
+  const W=SW,H=SH,fx=m&&m.fx?m.fx:[],k=W/1000;
+  return `<div class="pv"><img src="${rec.src}" alt=""><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><ellipse cx="${W/2}" cy="${H/2}" rx="${W/3}" ry="${H/3}" fill="none" stroke="#7fa2f0" stroke-dasharray="${12*k} ${9*k}" stroke-width="${3*k}"/><polyline points="${fx.map(f=>`${f.x*W},${f.y*H}`).join(' ')}" fill="none" stroke="#efe3cc" stroke-width="${3*k}"/>${fx.map((f,i)=>`<circle cx="${f.x*W}" cy="${f.y*H}" r="${Math.min(50,8+f.dur/30)*k}" fill="${i<5?'#2d5bd1':'#e6bf72'}" fill-opacity=".8" stroke="#000" stroke-width="${2*k}"/>`).join('')}</svg></div>`;
 }
 
+const csvCell=v=>/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v;
 function results(){
   clearT();S.phase='results';
   const B=S.blocks,maxRt=Math.max(1,...B.map(b=>b.med||0));
-  const mP=metrics(S.scenes.PRE,SC.PRE.w/SC.PRE.h),mQ=metrics(S.scenes.POST,SC.POST.w/SC.POST.h);
+  const M=S.scenes.map(metrics);
   const f=(m,k,d=2)=>m&&m[k]!==undefined?(+m[k]).toFixed(d):'–';
-  const rowsM=[['Fiksacje (liczba)','n',0],['Koncentracja centralna CFP','cfp',2],['Rozproszenie spojrzenia','disp',3],['Refiksacje RR','rr',2],['Refiksacje względem losowych RRI','rri',2],['Wczesne pokrycie EC (0–2 s)','ec',2],['Różne komórki w 5 pierwszych fiksacjach','f5',0]];
-  const csv=['participant_id,block,trial,stimulus,is_target,is_lure,response,correct,outcome,rt_ms,onset_ms'].concat(S.trials.map(r=>[r.pid,r.block,r.trial,r.stimulus,r.is_target,r.is_lure,r.response,r.correct,r.outcome,r.rt_ms,r.onset_ms].map(v=>/[",]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(','))).join('\n');
-  const short=n=>esc(n.split(' – ')[0]);
+  const IDX=[['cfp','Koncentracja centralna CFP (tunel)',2],['disp','Rozproszenie spojrzenia',3],['rri','Refiksacje ponad losowe RRI (powroty)',2],['ec','Wczesne pokrycie EC 0–2 s (global→local)',2],['f5','Różne komórki w 5 pierwszych fiksacjach',0]];
+  const bi=S.scenes.findIndex(s=>s.role==='baseline');const base=bi>=0?M[bi]:null;
+  const sname=s=>`${s.phase} ${s.k}`;
+  /* rows for the classifier: every non-baseline scene minus the participant's rested baseline */
+  const rows=S.scenes.map((s,i)=>({s,m:M[i]})).filter(o=>o.s.role!=='baseline').map(o=>({s:o.s,y:o.s.phase==='POST'?1:0,v:IDX.map(([k])=>o.m&&base&&o.m[k]!==undefined&&base[k]!==undefined?o.m[k]-base[k]:null)}));
+  const csv=['participant_id,block,set,trial,stimulus,is_target,is_lure,response,correct,outcome,rt_ms,onset_ms'].concat(S.trials.map(r=>[r.pid,r.block,r.set,r.trial,r.stimulus,r.is_target,r.is_lure,r.response,r.correct,r.outcome,r.rt_ms,r.onset_ms].map(csvCell).join(','))).join('\n');
+  const mcsv=['t_ms,event,fields'].concat(S.markers.map(m=>[m.t,m.ev,fstr(m.f)].map(csvCell).join(','))).join('\n');
+  const tl=S.markers.filter(m=>!['STIM_ON','STIM_OFF'].includes(m.ev)&&!(m.ev==='RESPONSE'&&m.f.block!==undefined));
+  const nStim=S.markers.filter(m=>m.ev==='STIM_ON').length;
+  const ts=t=>{const s=Math.floor(t/1000);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
   app.innerHTML=`<div class="res fadein"><div class="wrap">
   <h1>Wyniki sesji <span style="font-family:'Source Sans 3',sans-serif;font-weight:700">${esc(S.pid)}</span></h1>
-  <p class="note">Widok badacza. Bloki: ${S.mode==='full'?'48':'16'} przedmiotów, przedmiot 1,5 s + przerwa 1 s. Pierwsze dwie próby bloku nie są punktowane.</p>
+  <p class="note">Widok badacza. Kolejność scen: ${S.order==='AB'?'A przed grą, B po grze':'B przed grą, A po grze'}. Bloki po ${CFG[S.mode].block} przedmiotów, przedmiot 1,5 s + przerwa 1 s. Pierwsze dwie próby bloku nie są punktowane. Czas sesji: ${ts(S.markers.length?S.markers[S.markers.length-1].t:0)}.</p>
   <div class="grid2">
-   <div class="panel"><h3>Wydajność w 2-back</h3>${B.length?`<div class="scroll"><table><thead><tr><th>Blok</th><th>Trafność</th><th>Trafienia</th><th>FA</th><th>Braki</th><th>d′</th><th>Mediana RT</th></tr></thead><tbody>${B.map(b=>`<tr><td>${short(b.name)}</td><td>${b.acc}%</td><td>${b.hits}/${b.targets}</td><td>${b.fa}</td><td>${b.om}</td><td>${b.d}</td><td>${b.med??'–'} ms</td></tr>`).join('')}</tbody></table></div>
-   <div class="bars" style="margin-top:14px"><div class="note">d′</div>${B.map(b=>`<div class="r"><span>${short(b.name)}</span><div class="t"><span style="width:${Math.max(0,Math.min(100,b.d/4*100))}%"></span></div><span class="v">${b.d}</span></div>`).join('')}<div class="note" style="margin-top:8px">Mediana RT poprawnych odpowiedzi</div>${B.map(b=>`<div class="r"><span>${short(b.name)}</span><div class="t"><span style="width:${(b.med||0)/maxRt*100}%;background:#c9973f"></span></div><span class="v">${b.med??'–'} ms</span></div>`).join('')}</div>`:'<p class="note">Bloki pominięto.</p>'}</div>
-   <div class="panel"><h3>Ankiety i pytania po scenach</h3><div class="scroll"><table><thead><tr><th>Miara</th><th>Przed</th><th>Po</th></tr></thead><tbody><tr><td>KSS (1–9)</td><td>${S.kss0??'–'}</td><td>${S.kss1??'–'}</td></tr><tr><td>Zmęczenie VAS</td><td>${S.vas0??'–'}</td><td>${S.vas1??'–'}</td></tr><tr><td>Trudność (1–7)</td><td></td><td>${S.diff??'–'}</td></tr>${['PRE','POST'].map(t=>{const s=S.scenes[t];return `<tr><td>Pytanie po scenie ${t}</td><td colspan="2">${s?`${esc(s.answer??'pominięto')} (poprawnie: ${s.correct})`:'–'}</td></tr>`}).join('')}</tbody></table></div>
-   <h3 style="margin-top:18px">Wskaźniki eksploracji (z kursora)</h3><div class="scroll"><table><thead><tr><th>Wskaźnik</th><th>PRE</th><th>POST</th></tr></thead><tbody>${rowsM.map(r=>`<tr><td>${r[0]}</td><td>${f(mP,r[1],r[2])}</td><td>${f(mQ,r[1],r[2])}</td></tr>`).join('')}</tbody></table></div>
-   <p class="note">Kursor to nie wzrok, więc liczby pokazują tylko działanie obliczeń.</p></div>
+   <div class="panel"><h3>Wydajność w 2-back</h3>${B.length?`<div class="scroll"><table><thead><tr><th>Blok</th><th>Trafność</th><th>Trafienia</th><th>FA</th><th>Braki</th><th>d′</th><th>Mediana RT</th></tr></thead><tbody>${B.map(b=>`<tr><td>${b.n}. ${esc(b.name)}</td><td>${b.acc}%</td><td>${b.hits}/${b.targets}</td><td>${b.fa}</td><td>${b.om}</td><td>${b.d}</td><td>${b.med??'–'} ms</td></tr>`).join('')}</tbody></table></div>
+   <div class="bars" style="margin-top:14px"><div class="note">d′</div>${B.map(b=>`<div class="r"><span>Blok ${b.n}</span><div class="t"><span style="width:${Math.max(0,Math.min(100,b.d/4*100))}%"></span></div><span class="v">${b.d}</span></div>`).join('')}<div class="note" style="margin-top:8px">Mediana RT poprawnych odpowiedzi</div>${B.map(b=>`<div class="r"><span>Blok ${b.n}</span><div class="t"><span style="width:${(b.med||0)/maxRt*100}%;background:#c9973f"></span></div><span class="v">${b.med??'–'} ms</span></div>`).join('')}</div>`:'<p class="note">Bloki pominięto.</p>'}</div>
+   <div class="panel"><h3>Ankiety i pytania po scenach</h3><div class="scroll"><table><thead><tr><th>Miara</th><th>Przed</th><th>Po</th></tr></thead><tbody><tr><td>KSS (1–9)</td><td>${S.kss0??'–'}</td><td>${S.kss1??'–'}</td></tr><tr><td>Zmęczenie VAS</td><td>${S.vas0??'–'}</td><td>${S.vas1??'–'}</td></tr><tr><td>Trudność (1–7)</td><td></td><td>${S.diff??'–'}</td></tr>${[0,1,2].map(k=>{const a=S.scenes.find(s=>s.phase==='PRE'&&s.k===k+1),b=S.scenes.find(s=>s.phase==='POST'&&s.k===k+1);const c=s=>s?`${s.id}: ${s.answer?(s.answer===s.correct?'✓':'✗'):'–'}`:'–';return `<tr><td>Pytanie po scenie ${k+1}</td><td>${c(a)}</td><td>${c(b)}</td></tr>`}).join('')}</tbody></table></div></div>
   </div>
-  <div class="panel" style="margin-top:20px"><h3>Ścieżki: niebieskie = 5 pierwszych fiksacji, przerywana elipsa = centrum</h3><div class="paths">${['PRE','POST'].map(t=>{const s=S.scenes[t];const m=t==='PRE'?mP:mQ;return s?`<figure>${pathView(t,m)}<figcaption>Scena ${t}: ${SC[t].label}, ${m?m.n:0} fiksacji</figcaption></figure>`:`<figure><p class="note">Scena ${t} pominięta.</p></figure>`}).join('')}</div></div>
+  <div class="panel" style="margin-top:20px"><h3>Wskaźniki eksploracji (z kursora) dla 6 scen</h3><div class="scroll"><table><thead><tr><th>Wskaźnik</th>${S.scenes.map(s=>`<th>${sname(s)}<br><span class="note">${s.id}${s.role==='baseline'?' · <span class="tag">profil bazowy</span>':''}</span></th>`).join('')}</tr></thead><tbody><tr><td>Fiksacje (liczba)</td>${M.map(m=>`<td>${f(m,'n',0)}</td>`).join('')}</tr>${IDX.map(r=>`<tr><td>${r[1]}</td>${M.map(m=>`<td>${f(m,r[0],r[2])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <h3 style="margin-top:18px">Wiersze do klasyfikatora: wartość sceny minus profil bazowy</h3><div class="scroll"><table><thead><tr><th>Scena</th><th>Etykieta</th>${IDX.map(r=>`<th>Δ ${r[0].toUpperCase()}</th>`).join('')}</tr></thead><tbody>${rows.map(o=>`<tr><td>${sname(o.s)} (${o.s.id})</td><td>${o.y} = ${o.y?'po grze':'przed grą'}</td>${o.v.map((v,j)=>`<td>${v===null?'–':v.toFixed(IDX[j][2]||1)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="note">Scena PRE 1 służy tylko do normalizacji i nie trafia do klasyfikatora. Na osobę zostaje 5 wierszy: 2 przed grą i 3 po grze. Kursor to nie wzrok, więc liczby pokazują tylko działanie obliczeń.</p></div>
+  <div class="panel" style="margin-top:20px"><h3>Ścieżki: niebieskie = 5 pierwszych fiksacji, przerywana elipsa = centrum</h3><div class="scenes6 paths">${S.scenes.map((s,i)=>`<figure>${pathView(s,M[i])}<figcaption>${sname(s)} · ${s.id}${s.role==='baseline'?' · profil bazowy':''} · ${M[i]?M[i].n:0} fiksacji</figcaption></figure>`).join('')||'<p class="note">Sceny pominięto.</p>'}</div></div>
+  <div class="panel" style="margin-top:20px"><h3>Znaczniki czasu (${S.markers.length}, w tym ${nStim} pokazań przedmiotów)</h3>
+   <p class="note" style="margin-top:0">Oś czasu bez pojedynczych prób 2-back. Pełny log jest w pliku CSV poniżej.</p>
+   <div class="scroll" style="max-height:340px;overflow:auto"><table class="tl"><thead><tr><th>Czas</th><th>Zdarzenie</th><th>Pola</th></tr></thead><tbody>${tl.map(m=>`<tr><td>${ts(m.t)} <span class="note">(${m.t} ms)</span></td><td>${m.ev}</td><td>${esc(fstr(m.f))}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="grid2" style="margin-top:20px">
-   <div class="panel"><h3>CSV z gry (${S.trials.length} prób)</h3><textarea readonly id="csv">${esc(csv)}</textarea><div class="row"><button class="btn" id="cp">Kopiuj CSV</button><span class="note" id="cpm"></span></div></div>
-   <div class="panel"><h3>Uwagi do tej wersji</h3><ul class="m">
-    <li><b>Tempo.</b> Przedmiot widać 1,5 s (było 0,5 s), przerwa 1 s. Cykl nadal trwa 2,5 s, więc blok 48 przedmiotów to 2 min.</li>
-    <li><b>Kalibracja</b> trwa ok. 16 s: 9 punktów po 1,6 s, każdy się kurczy. W badaniu tempo ustala Titta lub Tobii.</li>
-    <li><b>Zdjęcia</b> pochodzą z Twoich materiałów. Scena PRE i POST mają różne rozmiary i jakość, więc do badania trzeba dobrać pary porównywalnych zdjęć.</li>
-    <li><b>Przedmioty:</b> zegarek, kapelusz i klucz to już Twoje zdjęcia, pozostałe 12 to rysunki do czasu, aż dostanę resztę zdjęć w tym samym stylu.</li><li><b>Wybrana odpowiedź</b> podświetla się do końca próby. To potwierdzenie naciśnięcia, a nie informacja o poprawności.</li></ul></div>
+   <div class="panel"><h3>Znaczniki: CSV</h3><textarea readonly id="mcsv">${esc(mcsv)}</textarea><div class="row"><button class="btn" id="cpm">Kopiuj znaczniki</button><span class="note" id="cpmm"></span></div></div>
+   <div class="panel"><h3>Próby 2-back: CSV (${S.trials.length})</h3><textarea readonly id="csv">${esc(csv)}</textarea><div class="row"><button class="btn" id="cp">Kopiuj próby</button><span class="note" id="cpt"></span></div></div>
   </div>
+  <div class="panel" style="margin-top:20px"><h3>Uwagi do tej wersji</h3><ul class="m">
+    <li><b>Fabuła bez czytania.</b> Każda scena trwa dokładnie 6 s i przechodzi sama. Każdy uczestnik ma więc tak samo długie przerwy.</li>
+    <li><b>Zestawy przedmiotów:</b> po 8 na scenę. Zegarek, kapelusz i klucz to Twoje zdjęcia. Część przedmiotów ma jeszcze rysunki, a te bez rysunku mają kartę z nazwą. Ostatecznie wszystkie mają być zdjęciami w jednym stylu.</li>
+    <li><b>Sceny miejskie</b> to Twoje przykłady przycięte do 16:9. Zestaw A: ${SCN.A.map(s=>s.id).join(', ')}, zestaw B: ${SCN.B.map(s=>s.id).join(', ')}. Do badania lepiej wygenerować 6 scen jednym poleceniem, żeby miały ten sam styl i podobną liczbę obiektów.</li>
+    <li><b>Walidacja</b> (5 punktów) jest po kalibracji i przed sceną POST. W badaniu Titta zapisze tu dokładność w stopniach.</li>
+    <li><b>Znaczniki</b> są zapisywane w klatce, w której obraz pojawia się na ekranie. W PsychoPy robi się to przez <code>win.callOnFlip</code>.</li></ul></div>
   <div class="row" style="margin-bottom:30px"><button class="btn ghost" id="again">Nowa sesja</button></div></div></div>`;
-  document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText(csv);document.getElementById('cpm').textContent='Skopiowano.'}catch(e){document.getElementById('csv').select();document.getElementById('cpm').textContent='Zaznaczono: Ctrl+C.'}};
+  const cp=(btn,txt,ta,msg)=>document.getElementById(btn).onclick=async()=>{try{await navigator.clipboard.writeText(txt);document.getElementById(msg).textContent='Skopiowano.'}catch(e){document.getElementById(ta).select();document.getElementById(msg).textContent='Zaznaczono: Ctrl+C.'}};
+  cp('cp',csv,'csv','cpt');cp('cpm',mcsv,'mcsv','cpmm');
   document.getElementById('again').onclick=start;
 }
 
-const boot=d=>{if(d&&d.phase==='results'&&d.trials){S=d;results()}else start()};
+const boot=d=>{if(d&&d.phase==='results'&&d.markers){S=d;results()}else start()};
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
