@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Security – słówka</title>
+<meta name="claude:search" content="Interaktywny quiz słówek z angielskiego z zakresu bezpieczeństwa IT: program pokazuje słowo lub wyrażenie po polsku, a ty wpisujesz odpowiednik po angielsku. Liczy punkty, pozwala powtórzyć błędne odpowiedzi i wybrać dział. Przypomina fiszki lub test na wejściówkę.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, focused drill – a newspaper graphics desk running a vocabulary test
+   IDEA: a printed flashcard slip on a desk; one prompt at a time, big and clear
+   PICTURE: the live card itself (Polish prompt huge, answer line, verdict)
+   COLOUR and TYPE: pale pink ground, ink, teal for correct, claret for wrong; Libre Franklin 800 + 400
+   LAYOUT: modest title, card centred, progress row, section chips below; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff,#2a201c);--ink:light-dark(#1a1817,#f3ebe7);--mute:light-dark(#6b5f5a,#b3a6a0);--teal:light-dark(#0d7680,#4fb7bf);--claret:light-dark(#990f3d,#ff7a9f);--line:light-dark(#e6c9c0,#4a3a33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:820px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 20px}
+.card{background:var(--card);border-radius:14px;padding:clamp(20px,4vw,40px);box-shadow:0 2px 0 var(--line),0 18px 40px -24px rgba(0,0,0,.35)}
+.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:14px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:10px 0 26px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--teal);width:0;transition:width .3s}
+.pl{font-weight:800;font-size:clamp(26px,5vw,40px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+.hint{color:var(--mute);font-size:15px;min-height:1.5em;margin:0 0 20px}
+form{display:flex;gap:10px;flex-wrap:wrap}
+input[type=text]{flex:1 1 240px;font:inherit;font-size:18px;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:transparent;color:var(--ink)}
+input[type=text]:focus{outline:none;border-color:var(--teal)}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:var(--card);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button:focus-visible,.chip:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.fb{margin-top:20px;padding:14px 16px;border-radius:10px;display:none}
+.fb.ok{display:block;background:color-mix(in srgb,var(--teal) 14%,transparent);border-left:4px solid var(--teal)}
+.fb.bad{display:block;background:color-mix(in srgb,var(--claret) 12%,transparent);border-left:4px solid var(--claret)}
+.fb b{font-size:20px}
+.ctx{display:block;color:var(--mute);font-size:15px;margin-top:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+h2{font-size:17px;margin:28px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:20px;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--teal);background:var(--teal);color:#fff}
+.end{text-align:center}
+.end .big{font-weight:800;font-size:clamp(40px,8vw,64px);line-height:1}
+ul.miss{text-align:left;padding-left:20px}
+ul.miss li{margin:4px 0}
+.note{color:var(--mute);font-size:13px;margin-top:24px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>IT Security – słówka na wejściówkę</h1>
+  <p class="sub">Widzisz polskie słowo lub wyrażenie, wpisujesz angielskie. Enter sprawdza, drugi Enter przechodzi dalej.</p>
+
+  <section class="card" id="quiz">
+    <div class="meta"><span id="pos"></span><span id="score"></span></div>
+    <div class="bar"><i id="prog"></i></div>
+    <p class="pl" id="pl"></p>
+    <p class="hint" id="hint"></p>
+    <form id="f" autocomplete="off">
+      <input type="text" id="ans" placeholder="Wpisz po angielsku…" autocapitalize="off" spellcheck="false" aria-label="Odpowiedź po angielsku">
+      <button type="submit" id="go">Sprawdź</button>
+    </form>
+    <div class="fb" id="fb"></div>
+    <div class="row">
+      <button class="ghost" type="button" id="letter">Podpowiedź (1. litera)</button>
+      <button class="ghost" type="button" id="skip">Nie wiem – pokaż</button>
+    </div>
+  </section>
+
+  <section class="card end" id="end" hidden></section>
+
+  <h2>Działy</h2>
+  <div class="chips" id="chips"></div>
+  <div class="row">
+    <button class="ghost" type="button" id="restart">Zacznij od nowa (losowo)</button>
+  </div>
+  <p class="note">Słownictwo z IT_SECURITY homework key: Task 7, Task 8, Task 10 oraz słowa wyróżnione pogrubieniem.</p>
+</main>
+
+<script>
+{
+const D=[
+// [dział, polski, [poprawne odpowiedzi], kontekst]
+["Task 7","szyfrować (dane)",["encrypt"],"You can encrypt data to make it secure."],
+["Task 7","kodować / konwertować (np. wideo do formatu)",["encode"],"…you can encode your videos to standard formats."],
+["Task 7","zachęcać",["encourage"],"…to encourage children to write stories."],
+["Task 7","ulepszać, wzbogacać",["enhance"],"SimCity has been enhanced in many ways."],
+["Task 7","umożliwiać",["enable"],"A gateway enables dissimilar networks to communicate."],
+["Task 7","zapewnić, upewnić się",["ensure"],"Ensure the machine is disconnected…"],
+["Task 7","rozjaśnić, ożywić",["brighten"],"Designers offer to brighten your website."],
+["Task 7","powiększyć",["enlarge"],"…allow you to enlarge the print."],
+["Task 7","poszerzać",["widen"],"They are widening the road."],
+["Task 7","wąski",["narrow"],"…because it's too narrow."],
+["Task 7","odłączony (od zasilania)",["disconnected"],"Ensure the machine is disconnected."],
+["Task 7","przyciągający wzrok",["eye-catching","eye catching"],"…make it more eye-catching."],
+["Task 7","brama sieciowa",["gateway"],"A gateway enables dissimilar networks to communicate."],
+["Task 7","odmienne / różne sieci",["dissimilar networks"],"A gateway enables dissimilar networks to communicate."],
+["Task 7","szablony",["templates"],"It also has templates…"],
+["Task 7","wykonywać określone zadania",["carry out particular tasks","carry out specific tasks"],"…enables the computer to carry out particular tasks."],
+["Task 7","wykonywać, przeprowadzać",["carry out"],"…to carry out particular tasks."],
+
+["Task 8","w związku z, zważywszy na",["in view of"],"In view of the continuous evolution…"],
+["Task 8","ciągła ewolucja / ciągły rozwój",["continuous evolution"],"In view of the continuous evolution…"],
+["Task 8","możliwości (komputerów)",["capabilities"],"…the capabilities of computers."],
+["Task 8","środki dostępu",["means of access"],"…the multiplicity of means of access."],
+["Task 8","wielość, mnogość",["multiplicity"],"…the multiplicity of means of access."],
+["Task 8","luki, podatności (w zabezpieczeniach)",["vulnerabilities"],"…new vulnerabilities are continually being discovered."],
+["Task 8","wykorzystywać (lukę, słabość)",["exploit"],"…discovered and exploited in order to do harm."],
+["Task 8","wyrządzić szkodę",["do harm","do damage","do harm or damage"],"…exploited in order to do harm or damage."],
+["Task 8","mechanizm bezpieczeństwa",["security mechanism"],"No security mechanism can guarantee…"],
+["Task 8","absolutny, całkowity",["absolute"],"…absolute invulnerability against attacks."],
+["Task 8","nienaruszalność, odporność (na ataki)",["invulnerability"],"…absolute invulnerability against attacks."],
+["Task 8","włamania (do systemu)",["intrusions"],"…attacks and intrusions."],
+["Task 8","wszechstronny, wielofunkcyjny",["polyvalent","versatile"],"A polyvalent security architecture…"],
+["Task 8","opierać się na",["rely on"],"…relies not only on prevention mechanisms."],
+["Task 8","zapobieganie, prewencja",["prevention"],"…prevention mechanisms such as firewalls."],
+["Task 8","zapora sieciowa",["firewall"],"…such as firewalls and antivirus tools."],
+["Task 8","wykrywać",["detect"],"…to detect ongoing attacks and intrusions."],
+["Task 8","trwające (właśnie) ataki",["ongoing attacks"],"…detect ongoing attacks."],
+["Task 8","reagować na",["react to"],"…and is able to react to them."],
+["Task 8","dedykowany / wyspecjalizowany zespół",["dedicated team"],"…a dedicated team of humans."],
+["Task 8","monitorować i analizować",["monitor and analyze","monitor and analyse"],"…that monitor and analyze intrusions."],
+["Task 8","całą dobę",["around the clock","round the clock"],"Operating such a team around the clock…"],
+["Task 8","oznaczać, pociągać za sobą",["imply"],"…implies a significant financial investment."],
+["Task 8","znacząca inwestycja finansowa",["significant financial investment"],"…implies a significant financial investment."],
+["Task 8","uzasadnić",["justify"],"…which may be hard to justify."],
+["Task 8","przyciągać i zatrzymywać (pracowników)",["attract and retain","attracting and retaining"],"…attracting and retaining qualified team members."],
+["Task 8","zatrzymywać (np. pracowników)",["retain"],"…attracting and retaining qualified team members."],
+["Task 8","okazać się trudnym",["prove difficult"],"…can prove difficult."],
+["Task 8","napotykać, stykać się z",["encounter"],"…an environment that only rarely encounters an actual attack."],
+["Task 8","opłacalny, ekonomiczny",["cost-effective","cost effective"],"A more cost-effective alternative…"],
+["Task 8","zakład (przemysłowy)",["plant"],"…alternative for a plant."],
+["Task 8","subskrybować, wykupić (usługę)",["subscribe to","subscribe"],"…to subscribe to the services provided by…"],
+["Task 8","dostawca usług bezpieczeństwa",["security service provider"],"…a security service provider."],
+["Task 8","wysoko wykwalifikowany personel",["highly qualified staff"],"…with highly qualified staff."],
+["Task 8","jednocześnie, równolegle",["concurrently","simultaneously"],"…continuously and concurrently monitor…"],
+["Task 8","wielu (różnych) klientów",["multiple clients"],"…the networks of multiple clients."],
+
+["Task 10 – przyimki","ucierpieć z powodu",["suffer from"],"Numerous hospitals suffered from the ransomware attack."],
+["Task 10 – przyimki","wymierzony w, skierowany na",["targeted at"],"The attack was not targeted at NHS."],
+["Task 10 – przyimki","aby, w celu",["in order to"],"…download patches in order to protect themselves."],
+["Task 10 – przyimki","chronić się przed",["protect against","protect themselves against","protect oneself against"],"…to protect themselves against risks."],
+["Task 10 – przyimki","(z powrotem) sprawny, działający",["up and running","back up and running"],"…will hopefully be back up and running soon."],
+["Task 10 – przyimki","miałem (coś zrobić), miałem mieć",["was supposed to","i was supposed to"],"I was supposed to have a stent put in."],
+["Task 10 – przyimki","założyć, wstawić (np. stent)",["put in"],"…to have a stent put in."],
+["Task 10 – przyimki","kontynuować, dalej działać",["carry on"],"Some centres manage to carry on."],
+["Task 10 – przyimki","zdołać, dać radę",["manage to"],"Some centres manage to carry on."],
+["Task 10 – przyimki","pomimo",["despite","in spite of"],"…despite the difficulties."],
+["Task 10 – przyimki","zwrócić uwagę, zaznaczyć",["point out"],"I'd like to point out that…"],
+["Task 10 – przyimki","skupiony na",["focused on"],"…hasn't been focused on NHS."],
+["Task 10 – przyimki","odpowiedź na pytanie",["answer to the question","the answer to the question"],"We don't know the answer to the question."],
+["Task 10 – przyimki","odpowiedzialny (za)",["responsible","responsible for"],"Who is responsible?"],
+["Task 10 – przyimki","namierzyć, wytropić",["track down"],"…track down the offenders."],
+["Task 10 – przyimki","sprawcy, przestępcy",["offenders"],"…track down the offenders."],
+["Task 10 – przyimki","szkolić (kogoś) w (czymś)",["train in"],"…training the police in cyber skills."],
+["Task 10 – przyimki","jak grom z jasnego nieba, niespodziewanie",["out of the blue"],"This doesn't come out of the blue."],
+
+["Task 10 – formy słów","złośliwe oprogramowanie",["malicious software","malware"],"When the malicious software is downloaded…"],
+["Task 10 – formy słów","oprogramowanie wymuszające okup",["ransomware"],"…the ransomware attack."],
+["Task 10 – formy słów","rozprzestrzeniać się",["spread"],"…it spreads rapidly."],
+["Task 10 – formy słów","szybko",["rapidly","quickly"],"…it spreads rapidly."],
+["Task 10 – formy słów","zablokować (pliki)",["lock up","lock"],"…locking up all the files."],
+["Task 10 – formy słów","odblokowany",["unlocked"],"If you want your data unlocked…"],
+["Task 10 – formy słów","okup",["ransom"],"…you have to pay a ransom."],
+["Task 10 – formy słów","odzyskać (kontrolę)",["regain","regain control"],"To regain control the victim has to pay."],
+["Task 10 – formy słów","nic dziwnego, że… / jak można się spodziewać",["not surprisingly","unsurprisingly"],"Not surprisingly our clear advice is not to pay."],
+["Task 10 – formy słów","zajmować się (dalej) czymś, kontynuować",["get on with","getting on with"],"…getting on with their daily work."],
+["Task 10 – formy słów","codzienny",["daily"],"…their daily work."],
+["Task 10 – formy słów","zapewnienie, uspokojenie",["reassurance"],"We have reassurance that…"],
+["Task 10 – formy słów","naruszony, przejęty (o danych)",["compromised"],"…no patients' data has been compromised."],
+["Task 10 – formy słów","zakłócenie, utrudnienie",["disruption"],"…working to end the disruption."],
+["Task 10 – formy słów","nie doceniać, lekceważyć",["underestimate"],"We don't underestimate the danger."],
+["Task 10 – formy słów","w pełni świadomy",["fully aware"],"We are fully aware how serious…"],
+["Task 10 – formy słów","długotrwały, długi",["lengthy"],"…a lengthy process of cleaning up."],
+["Task 10 – formy słów","czyścić, porządkować",["clean up"],"…a lengthy process of cleaning up their computers."],
+["Task 10 – formy słów","słabość, słaby punkt",["weakness"],"…exploits a weakness in the operating system."],
+["Task 10 – formy słów","system operacyjny",["operating system"],"…a weakness in the operating system."],
+["Task 10 – formy słów","łatka (poprawka oprogramowania)",["patch"],"Microsoft issued a patch."],
+["Task 10 – formy słów","wydać (łatkę, komunikat)",["issue"],"Microsoft issued a patch in March."],
+["Task 10 – formy słów","luka (furtka)",["loophole"],"…that closed the loophole."],
+["Task 10 – formy słów","aktualizować",["update"],"…people who didn't update…"],
+["Task 10 – formy słów","piracki",["pirated"],"…pirated versions of Windows."],
+["Task 10 – formy słów","podatny, narażony",["vulnerable"],"…were vulnerable."],
+["Task 10 – formy słów","ironia polega na tym, że…",["the irony is that","irony is that"],"The irony is that security experts think…"],
+["Task 10 – formy słów","narzędzie hakerskie",["hacking tool"],"…the hacking tool allegedly leaked…"],
+["Task 10 – formy słów","rzekomo, podobno",["allegedly"],"…allegedly leaked from the NSA."],
+["Task 10 – formy słów","wyciekł",["leaked"],"…allegedly leaked from America's NSA."]
+];
+const SECTIONS=[...new Set(D.map(d=>d[0]))];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>s.toLowerCase().replace(/[’`]/g,"'").replace(/[.,!?;:]/g,"").replace(/-/g," ").replace(/\s+/g," ").trim().replace(/^to /,"");
+let on=new Set(SECTIONS),deck=[],i=0,ok=0,answered=false,missed=[],letters=1;
+try{const s=JSON.parse(localStorage.getItem("itsec-sections")||"null");if(Array.isArray(s)&&s.length)on=new Set(s.filter(x=>SECTIONS.includes(x)))}catch(e){}
+if(!on.size)on=new Set(SECTIONS);
+
+function shuffle(a){for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a}
+function chips(){
+  $("chips").innerHTML=SECTIONS.map(s=>`<button class="chip" type="button" data-s="${esc(s)}" aria-pressed="${on.has(s)}">${esc(s)} (${D.filter(d=>d[0]===s).length})</button>`).join("");
+}
+function start(list){
+  deck=shuffle(list.slice());i=0;ok=0;missed=[];
+  $("quiz").hidden=false;$("end").hidden=true;show();
+}
+function startAll(){start(D.filter(d=>on.has(d[0])))}
+function show(){
+  const d=deck[i];answered=false;letters=1;
+  $("pos").textContent=`Pytanie ${i+1} z ${deck.length} · ${d[0]}`;
+  $("score").textContent=`Dobrze: ${ok}`;
+  $("prog").style.width=(i/deck.length*100)+"%";
+  $("pl").textContent=d[1];
+  const words=d[2][0].split(" ").length;
+  $("hint").textContent=words>1?`(${words} słowa)`:"";
+  $("ans").value="";$("ans").disabled=false;$("fb").className="fb";$("fb").innerHTML="";
+  $("go").textContent="Sprawdź";$("ans").focus();
+}
+function verdict(good,given){
+  const d=deck[i];answered=true;
+  if(good)ok++;else missed.push(d);
+  $("score").textContent=`Dobrze: ${ok}`;
+  const alt=d[2].length>1?` <span class="ctx">Też poprawne: ${esc(d[2].slice(1).join(", "))}</span>`:"";
+  $("fb").className="fb "+(good?"ok":"bad");
+  $("fb").innerHTML=(good?"Dobrze! ":(given?`Źle (wpisano: „${esc(given)}”). Poprawnie: `:"Poprawnie: "))+`<b>${esc(d[2][0])}</b>${alt}<span class="ctx">${esc(d[3])}</span>`;
+  $("ans").disabled=true;$("go").textContent="Dalej →";$("go").focus();
+}
+function next(){i++;if(i<deck.length)show();else finish()}
+function finish(){
+  $("quiz").hidden=true;const e=$("end");e.hidden=false;
+  const pct=Math.round(ok/deck.length*100);
+  e.innerHTML=`<p class="big">${ok} / ${deck.length}</p><p>${pct}% poprawnych odpowiedzi${pct>=90?" – świetnie, wejściówka niestraszna!":pct>=70?" – nieźle, powtórz błędy.":" – powtórz błędne słówka jeszcze raz."}</p>`+
+   (missed.length?`<h2>Do powtórki</h2><ul class="miss">${missed.map(d=>`<li>${esc(d[1])} → <b>${esc(d[2][0])}</b></li>`).join("")}</ul>
+   <div class="row" style="justify-content:center"><button type="button" id="again">Powtórz tylko błędne (${missed.length})</button><button class="ghost" type="button" id="all">Wszystko od nowa</button></div>`:
+   `<div class="row" style="justify-content:center"><button type="button" id="all">Wszystko od nowa</button></div>`);
+  const m=missed.slice();
+  if($("again"))$("again").onclick=()=>start(m);
+  $("all").onclick=startAll;
+}
+$("f").addEventListener("submit",ev=>{
+  ev.preventDefault();
+  if(answered){next();return}
+  const v=$("ans").value;if(!v.trim())return;
+  verdict(deck[i][2].some(a=>norm(a)===norm(v)),v.trim());
+});
+$("go").addEventListener("click",ev=>{if(answered){ev.preventDefault();next()}});
+$("skip").addEventListener("click",()=>{if(!answered)verdict(false,"")});
+$("letter").addEventListener("click",()=>{
+  if(answered)return;const a=deck[i][2][0];
+  $("hint").textContent="Zaczyna się od: "+a.slice(0,letters)+"…";letters=Math.min(letters+1,a.length);$("ans").focus();
+});
+$("chips").addEventListener("click",ev=>{
+  const b=ev.target.closest(".chip");if(!b)return;const s=b.dataset.s;
+  if(on.has(s)){if(on.size>1)on.delete(s)}else on.add(s);
+  try{localStorage.setItem("itsec-sections",JSON.stringify([...on]))}catch(e){}
+  chips();startAll();
+});
+$("restart").addEventListener("click",startAll);
+chips();startAll();
+}
+</script>
+</body>
+</html>
